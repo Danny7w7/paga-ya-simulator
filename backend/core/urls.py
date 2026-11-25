@@ -11,7 +11,6 @@ urlpatterns = [
     path('prestador/clientes/', views.api_mis_clientes),
     path('prestador/prestamos/', views.api_prestamos_prestador),
     path('prestador/prestamos/crear/', views.api_crear_prestamo),
-    path('prestador/reja/<int:prestamo_id>/', views.api_marcar_reja),
 
     path('cliente/mis-prestamos/', views.api_mis_prestamos),
     path('cliente/prestamo/<int:prestamo_id>/', views.api_detalle_prestamo),

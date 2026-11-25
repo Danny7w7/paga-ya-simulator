@@ -42,7 +42,7 @@ export default function AdminDashboard() {
     <>
       <h2>Panel Administrador 🛠️ (simulador)</h2>
       <div className="card" style={{ borderColor: '#4ade80' }}>
-        Gestiona usura en <b>/simulador</b> (API <code>/api/tasas/usura/actualizar/</code>). La reja fue eliminada por legalidad.
+        Gestiona usura en <b>/simulador</b> (API <code>/api/tasas/usura/actualizar/</code>).
       </div>
       <div className="card">
         <h3>⏰ Reloj del sistema {reloj?.simulando && <span className="badge b-mora">SIMULANDO</span>}</h3>
@@ -50,7 +50,7 @@ export default function AdminDashboard() {
           Fecha real: <b>{reloj?.real}</b> | Fecha del sistema: <b>{reloj?.hoy}</b>
           {reloj?.simulando && <> (simulada: {reloj.simulada})</>}
         </p>
-        <p style={{ opacity: .7 }}>Reloj pedagógico para históricos. El flujo legal está en /simulador (sin mora intimidante).</p>
+        <p style={{ opacity: .7 }}>Adelanta la fecha para simular vencimientos en los préstamos históricos.</p>
         <div className="row" style={{ alignItems: 'end' }}>
           <div>
             <label>Días a saltar</label>

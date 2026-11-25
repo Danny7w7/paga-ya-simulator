@@ -1,7 +1,6 @@
 """
 Modelos Paga-Ya SIMULADOR EDUCATIVO (legal).
 
-Ya NO se presta plata real ni se cobra con "reja".
 - Prestamo/Cuota/Pago se conservan solo por compatibilidad histórica
   (demo antigua). El flujo nuevo es Simulacion (sin desembolso).
 - Tasas formales colombianas: EM, EA, Nominal MV/MA/TV/TA/SV/SA/AV/AA,
@@ -101,11 +100,6 @@ class Prestamo(models.Model):
     valor_cuota = models.IntegerField()
     fecha_inicio = models.DateField(default=hoy)
     estado = models.CharField(max_length=20, choices=ESTADOS, default='ACTIVO')
-    # DEPRECADO LEGAL: lógica "reja" eliminada (cobranza intimidante).
-    # Campos conservados para no romper migraciones antiguas. No usar.
-    reja_tumbada = models.BooleanField(default=False)
-    fecha_reja = models.DateTimeField(null=True, blank=True)
-    nota_reja = models.CharField(max_length=255, blank=True)
     creado = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

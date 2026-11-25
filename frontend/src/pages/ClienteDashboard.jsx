@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, cop } from '../api'
 
-/* Panel CLIENTE (histórico-educativo): sin alerta intimidante. */
 export default function ClienteDashboard() {
   const [prestamos, setPrestamos] = useState([])
   const [monto, setMonto] = useState({})
@@ -28,7 +27,8 @@ export default function ClienteDashboard() {
         Módulo educativo. Para simular un crédito legal con todas las tasas ve a <b>/simulador</b>.
       </div>
       {enMora.length > 0 && (
-        <div className="card" style={{ borderColor: '#fbbf24' }}>⚠️ Tienes {enMora.reduce((a, p) => a + p.cuotas_vencidas, 0)} cuota(s) histórica(s) en mora. En el simulador puedes comparar y planear un acuerdo de pago.
+        <div className="card" style={{ borderColor: '#fbbf24' }}>
+          Cuotas vencidas en tus préstamos históricos: {enMora.reduce((total, p) => total + p.cuotas_vencidas, 0)}
         </div>
       )}
       {prestamos.length === 0 && <div className="card">Aún no tienes préstamos. Regístrate con el link de tu prestador.</div>}

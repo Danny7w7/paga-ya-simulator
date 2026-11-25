@@ -1,8 +1,12 @@
-# 📚 Paga-Ya Simulador Educativo — Sin reja, sin préstamo real
+# 📚 Paga-Ya Simulador Educativo
 
 Sistema web **educativo** para simular microcrédito pagodiario legal con **todas las tasas colombianas**
 (EM, EA, Nominal MV/MA/TV/TA/SV/SA/AV/AA, Periódica, Diaria/Semanal), control de **usura Superfinanciera**
 y comparativa gota-vs-legal. **No desembolsa ni cobra plata real.**
+
+La [propuesta del proyecto](docs/PROFORMA_0-10.md) y la guía del curso
+en [Word](docs/Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx) y
+[PDF](docs/Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros-2.pdf) están en `docs/`.
 
 | Capa | Tecnología |
 |---|---|
@@ -41,6 +45,7 @@ node --version
    3. Genera migraciones y crea `db.sqlite3` (`makemigrations` + `migrate`).
       OJO: las migraciones `0001_...py` están en el `.gitignore` (solo se sube
       `migrations/__init__.py`), así que cada PC las genera localmente.
+      Si ya tienes una base local, conserva esas migraciones para actualizarla.
    4. Corre `python backend/manage.py seed_demo` → **crea usuarios y préstamos de prueba**.
       Es idempotente: si ya existen, no duplica nada.
    5. Abre **dos ventanas**: backend en `:8000` y frontend en `:5173` (instala `node_modules` solo si falta), y te abre el navegador.
@@ -55,10 +60,10 @@ No cierres las dos ventanas negras mientras uses el sistema.
 | Usuario | Clave | Rol | Qué vas a ver |
 |---|---|---|---|
 | `admin` | `admin123` | Administrador | Todo: resumen, usuarios, préstamos, reloj |
-| `don_chepe` | `chepe123` | Prestador | Link de registro, clientes Carlos y María (ella en mora + reja) |
+| `don_chepe` | `chepe123` | Prestador | Link de registro, clientes Carlos y María |
 | `la_patrona` | `patrona123` | Prestadora | Cliente Juan al día, Lucía con préstamo pagado |
 | `carlos` | `cliente123` | Cliente | Préstamo 100mil → 120mil con 1 cuota abonada |
-| `maria` | `cliente123` | Cliente | ⚠️ **Alerta gigante "OJO, QUE TE PUEDEN TUMBAR LA REJA"** (varias cuotas caídas) |
+| `maria` | `cliente123` | Cliente | Préstamo con varias cuotas vencidas |
 | `juan` | `cliente123` | Cliente | Préstamo semanal al día |
 | `lucia` | `cliente123` | Cliente | Préstamo quincenal pagado |
 
@@ -67,13 +72,13 @@ Préstamos demo que se crean:
 | # | Cliente | Modalidad | Monto | Estado inicial |
 |---|---|---|---|---|
 | 1 | carlos | 100mil → 120mil en 7 días (diario) | $120.000 | ACTIVO, 1 cuota abonada |
-| 2 | maria | 5.000 diarios × 24 días (diario) | $120.000 | **MORA grave + reja tumbada** |
+| 2 | maria | 5.000 diarios × 24 días (diario) | $120.000 | MORA |
+| 3 | juan | 500mil → 600mil en 4 semanas | $600.000 | ACTIVO |
+| 4 | lucia | 300mil → 360mil en 2 quincenas | $360.000 | PAGADO |
 
 > Los días/cuotas en mora de María dependen del día en que poblaste la demo
 > (el seed crea ese préstamo 20 días en el pasado). Si quieres más o menos mora
 > para la sustentación, usa el **reloj del admin** (botón "Saltar el día").
-| 3 | juan | 500mil → 600mil en 4 semanas | $600.000 | ACTIVO |
-| 4 | lucia | 300mil → 360mil en 2 quincenas | $360.000 | PAGADO |
 
 ### Re-poblar o resetear la demo
 
@@ -141,7 +146,7 @@ Frontend en **http://localhost:5173**. Para compilar a producción: `npm run bui
 - **Regula todo**: cambia el rol de cualquier usuario (admin/prestador/cliente).
 - **⏰ Reloj del sistema**: botón **"⏩ Saltar el día"** (+N días) para adelantar la fecha
   y simular vencimientos sin esperar días reales. Botón **"Volver a fecha real"** para restablecer.
-  Saltar días es lo que hace que las cuotas impagas caigan en mora y se prendan las alertas.
+  Al adelantar la fecha, las cuotas impagas que quedan antes de esa fecha pasan a vencidas.
 
 ### Prestador 💰 (`/prestador`)
 1. Copia **tu link** (`http://localhost:5173/register?code=XXXX`) y mándalo por WhatsApp.
@@ -151,8 +156,7 @@ Frontend en **http://localhost:5173**. Para compilar a producción: `npm run bui
    - *100mil → 120mil en 7 días* (total en plazo)
    - *5.000 diarios por X días* (cuota diaria fija; total = cuota × días)
    - *Semanal / quincenal / mensual* (periódico)
-4. Si un cliente se cae: te sale el aviso **"ve a tumbarle la reja"** con sus cuotas
-   vencidas y días en mora → botón **"Marcar como Reja tumbada con éxito"**.
+4. En la lista de préstamos puedes consultar cuántas cuotas están vencidas y los días en mora.
 
 ### Cliente 📅 (`/cliente`)
 - Ve **cuánto ha abonado a capital**, **cuánto debe en plata ($)** y **cuánto debe en días**,
@@ -160,8 +164,6 @@ Frontend en **http://localhost:5173**. Para compilar a producción: `npm run bui
 - **Pagar en línea**: botón de pago (hoy **simulado**; la pasarela real se conecta después
   en el endpoint `POST /api/cliente/pagar/` — el backend ya reparte el pago a las cuotas
   más antiguas primero).
-- Si se cae en una o varias cuotas, al entrar le aparece la alerta gigante:
-  **"⚠️ OJO, QUE TE PUEDEN TUMBAR LA REJA ⚠️"**.
 
 ---
 
@@ -196,7 +198,6 @@ Todas las respuestas son `{"ok": true, "data": ...}` o `{"ok": false, "error": .
 | GET | `prestador/clientes/` | prestador | Mis clientes + cuotas caídas |
 | GET | `prestador/prestamos/` | prestador | Mis préstamos (detalle + mora) |
 | POST | `prestador/prestamos/crear/` | prestador | Crea préstamo + cuotas (valores variables) |
-| POST | `prestador/reja/<id>/` | prestador | Marca "Reja tumbada con éxito" |
 | GET | `cliente/mis-prestamos/` | cliente | Mis préstamos, abonos y deudas |
 | GET | `cliente/prestamo/<id>/` | cliente | Detalle + cuotas |
 | POST | `cliente/pagar/` | cliente | **Pago simulado** (aquí va la pasarela real) |
@@ -257,4 +258,4 @@ paga-ya/
 
 ---
 
-Hecho con Django + React para **Paga Ya** 💸 — plata en mano, reja de pie 🧱.
+Hecho con Django + React para **Paga Ya** 💸.

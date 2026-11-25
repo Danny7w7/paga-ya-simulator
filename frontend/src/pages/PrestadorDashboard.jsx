@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, cop } from '../api'
 
-/* Panel PRESTADOR (modo histórico-educativo): sin reja. Uso real en /simulador. */
 export default function PrestadorDashboard() {
   const [codigo, setCodigo] = useState(null)
   const [clientes, setClientes] = useState([])
@@ -43,10 +42,6 @@ export default function PrestadorDashboard() {
       setMsg('Préstamo creado con éxito (valores fijos, sin interés compuesto).')
       cargar()
     } catch (e) { setMsg('Error: ' + e.message) }
-  }
-
-  const reja = async (id) => {
-    alert('Función eliminada por legalidad. Usa el Simulador (/simulador) y acuerdos de pago dignos.')
   }
 
   return (
@@ -120,12 +115,7 @@ export default function PrestadorDashboard() {
             <b>#{p.id} {p.cliente}</b> — {cop(p.monto_prestado)} → {cop(p.monto_total)} | {p.frecuencia} {cop(p.valor_cuota)} x {p.num_cuotas} | Saldo {cop(p.saldo_plata)}
             {' '}<span className={`badge ${p.estado === 'MORA' ? 'b-mora' : p.estado === 'PAGADO' ? 'b-ok' : 'b-pend'}`}>{p.estado}</span>
             {p.cuotas_vencidas > 0 && (
-              <div className="alerta-prestador">
-                ⚠️ Este caso histórico tuvo {p.cuotas_vencidas} cuota(s) en mora ({p.dias_mora} días).
-                En el simulador esto se resuelve con <b>acuerdo de pago digno</b>, nunca con intimidación.
-                <br /><br />
-                <span className="badge b-pend">Cobranza respetuosa (Ley 2300/23)</span>
-              </div>
+              <p>Cuotas vencidas: {p.cuotas_vencidas} · Días en mora: {p.dias_mora}</p>
             )}
             <table><thead><tr><th>#</th><th>Vence</th><th>Valor</th><th>Pagado</th><th>Estado</th></tr></thead>
               <tbody>{p.cuotas.map(c => <tr key={c.id}><td>{c.numero}</td><td>{c.fecha_vencimiento}</td><td>{cop(c.valor)}</td><td>{cop(c.valor_pagado)}</td><td>{c.estado}</td></tr>)}</tbody></table>

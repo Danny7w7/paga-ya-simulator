@@ -1,6 +1,6 @@
 # Proforma — Paga-Ya Simulador Educativo (puntos 0–10)
-Base: `Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.pdf` (guía) + evidencia verificada en `paga-ya-simulador/`.
-Proyecto: simulador educativo de microcrédito pagodiario legal. Sin desembolso real. Sin reja.
+Base [guía del curso en PDF](Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros-2.pdf), [versión Word](Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx) y evidencia de este repositorio.
+Proyecto: simulador educativo de microcrédito pagodiario legal. Sin desembolso real.
 
 ---
 
@@ -31,19 +31,19 @@ Contiene lo exigido por la guía:
 
 ---
 
-## 2. Resumen ejecutivo (203 palabras)
+## 2. Resumen ejecutivo
 
-El pagodiario informal en Colombia opera con tasas como 100mil→120mil en 7 días (20% semanal, ~1.344.943% EA verificado en `backend/core/tasas.py:tasa_gota_implicita`), muy por encima de la usura (~39,65% EA educativa en `TasaUsura`), y con cobranza intimidante (“tumbar reja”, hoy eliminada con `410 Gone` en `views.py:api_marcar_reja`). El problema es doble: exclusión del crédito formal y analfabetismo en tasas. La solución es Paga-Ya Simulador Educativo, extensión legal del sistema `paga-ya`: conserva usuarios y trazabilidad pero reemplaza el préstamo real por `Simulacion` sin desembolso (`models.py:Simulacion`), con motor puro `tasas.py` que convierte absolutamente todas las tasas por pivote EA, calcula cuota fija Price y tabla de amortización, bloquea/advierte usura y compara gota-vs-legal. Metodología aplicada cuantitativa: diseño del motor, desarrollo modular Django/React, pruebas unitarias (`tests_tasas.py`, 5/5 OK) y validación contra casos conocidos más `npm run build` verificado. Resultado esperado: simulador funcional en `/simulador` que permite decidir con criterio (¿esta tasa es usura? ¿cuánto pago en total?) y sirve como evidencia transdisciplinaria Finanzas–Ingeniería sin mover plata real.
+El pagodiario informal en Colombia opera con tasas como 100mil→120mil en 7 días (20% semanal, ~1.344.943% EA verificado en `backend/core/tasas.py:tasa_gota_implicita`), muy por encima de la usura (~39,65% EA educativa en `TasaUsura`). El problema es doble: exclusión del crédito formal y analfabetismo en tasas. La solución es Paga-Ya Simulador Educativo, extensión legal del sistema `paga-ya`: conserva usuarios y trazabilidad pero reemplaza el préstamo real por `Simulacion` sin desembolso (`models.py:Simulacion`), con motor puro `tasas.py` que convierte absolutamente todas las tasas por pivote EA, calcula cuota fija Price y tabla de amortización, bloquea/advierte usura y compara gota-vs-legal. Metodología aplicada cuantitativa: diseño del motor, desarrollo modular Django/React, pruebas unitarias (`tests_tasas.py`, 5/5 OK) y validación contra casos conocidos más `npm run build` verificado. Resultado esperado: simulador funcional en `/simulador` que permite decidir con criterio (¿esta tasa es usura? ¿cuánto pago en total?) y sirve como evidencia transdisciplinaria Finanzas–Ingeniería sin mover plata real.
 
 ---
 
 ## 3. Planteamiento del problema
 
-**Situación actual y evidencia.** El crédito pagodiario atiende a población sin acceso bancario con cobro diario/semanal en efectivo. El sistema base `paga-ya` lo modelaba fielmente: `Prestamo{monto_prestado,monto_total,num_cuotas}` + `Cuota{valor,saldo,estado}` (`models.py:86-183`), reparto FIFO (`utils.py:aplicar_pago_fifo`) y demo `100mil→120mil/7d` (`seed_demo.py`). Esa fidelidad es el problema: replica usura y cobranza abusiva.
-**Causas.** Desconocimiento de equivalencias (EM vs EA vs Nominal MV), ausencia de comparador legal y normalización de la intimidación.
+**Situación actual y evidencia.** El crédito pagodiario atiende a población sin acceso bancario con cobro diario/semanal en efectivo. El sistema base `paga-ya` modelaba esta modalidad con los modelos `Prestamo` y `Cuota` (`models.py`), reparto FIFO (`utils.py:aplicar_pago_fifo`) y el caso de demostración `100mil→120mil/7d` (`seed_demo.py`).
+**Causas.** Desconocimiento de equivalencias (EM vs EA vs Nominal MV) y ausencia de un comparador con el tope de usura.
 **Afectados.** Clientes pagodiario (sobre-endeudamiento), prestadores informales (riesgo penal art. 305 CP por usura) y estudiantes (aprenden finanzas sin laboratorio).
 **Consecuencias financieras/de aprendizaje.** Pago de 33.920x la usura en el ejemplo (1.344.943% EA / 39,65%), sin tabla de amortización ni TAE visibles.
-**Limitaciones actuales.** El `paga-ya` original: `Pago metodo=SIMULADO` (`models.py:185-193`), `SECRET_KEY` dura y `DEBUG=True` (`settings.py:9,11`), `RelojSistema` que manipula mora, y endpoint `prestador/reja` activo.
+**Limitaciones actuales.** El `paga-ya` original utiliza pagos simulados (`models.py:Pago`), una clave fija y `DEBUG=True` (`settings.py`), y un reloj para simular vencimientos (`models.py:RelojSistema`).
 **Situación deseada.** Mismo acceso web, pero solo simulación: el usuario ingresa monto + tasa en cualquier denominación, ve todas las equivalencias, su cuota/total/intereses y si es usura, y compara el gota antes de decidir.
 
 ---
@@ -76,10 +76,10 @@ Verbo + prototipo + finalidad financiera + contexto, según guía.
 
 ## 7. Objetivos específicos
 
-1. Caracterizar el modelo gota actual (monto, cuota lineal, mora FIFO, reja) y sus brechas legales a partir del código `paga-ya` para definir qué se elimina y qué se conserva como histórico. Evidencia: informe + `410 Gone`.
+1. Caracterizar el modelo gota (monto, cuota lineal, mora y reparto FIFO) a partir del código de `paga-ya` para documentar los casos históricos que sirven de comparación.
 2. Diseñar el motor de tasas con pivote EA que soporte EM, EA, Nominal MV/MA/TV/TA/SV/SA/AV/AA, Periódica y Diaria/Semanal, con fórmulas documentadas y precisión a 4 decimales. Evidencia: `tasas.py` + tabla de equivalencias.
 3. Desarrollar el módulo de simulación (`TasaUsura`, `Simulacion`, endpoints `/tasas/*`, `/simular`) y la página `/simulador` con tabla de amortización y comparador gota-vs-legal, sin desembolso real. Evidencia: migración `0002`, build Vite OK.
-4. Validar exactitud financiera y técnica con 5 pruebas unitarias (ida/vuelta EM↔EA, nominal MV, cuota/tabla, gota=usura) más casos conocidos (2% EM=26,82% EA; 24% NAMV=26,82% EA) y prueba de endpoints (410 reja, simular OK). Evidencia: `tests_tasas.py`, log de smoke.
+4. Validar exactitud financiera y técnica con 5 pruebas unitarias (ida/vuelta EM↔EA, nominal MV, cuota/tabla, gota=usura), casos conocidos (2% EM y 24% NAMV equivalen a 26,82% EA) y una prueba de `/simular/`. Evidencia en `tests_tasas.py` y el registro de pruebas.
 
 ---
 
@@ -87,7 +87,7 @@ Verbo + prototipo + finalidad financiera + contexto, según guía.
 
 - **Primario — Estudiante (rol cliente/prestador en demo).** Necesita convertir tasas y ver costo total sin saber fórmulas de memoria. Conocimiento: matemática básica. Escenario: aula/lab con `http://localhost:5173/simulador`. Decisión: ¿qué tasa conviene? ¿es usura?
 - **Secundario — Prestador/cliente pagodiario real.** Necesita comparar su gota en lenguaje simple (veces-usura, $ total). Conocimiento: uso WhatsApp. Escenario: campo con celular. Decisión: no prestar/pagar usura, buscar alternativa formal.
-- **Terciario — Docente/admin.** Carga `TasaUsura` mensual (`POST /tasas/usura/actualizar/`), revisa simulaciones, usa históricos sin reja. Escenario: clase y seguimiento.
+- **Terciario — Docente/admin.** Carga `TasaUsura` mensual (`POST /tasas/usura/actualizar/`), revisa simulaciones y utiliza los casos históricos en clase.
 - Sin desembolso ni datos sensibles reales; solo simulaciones guardadas por usuario (`mis-simulaciones/`).
 
 ---
@@ -99,11 +99,11 @@ Financieros (brecha: no conectan con pagodiario ni con todas las tasas en un sim
 2. Banco de la República — conceptos de tasa efectiva y nominal. Aprendizaje: base teórica. Brecha: sin herramienta.
 3. Ross, Westerfield & Jaffe (2012), Finanzas corporativas — valor del dinero en el tiempo. Brecha: enfoque corporativo, no microdiario.
 4. Horngren, Datar & Rajan (2012), Contabilidad de costos — costo de servir. Brecha: no aplica a usura.
-5. Ley 1328/09 + Ley 2300/23 (cobranza digna) y art. 305 CP (usura). Brecha: norma sin laboratorio.
+5. Artículo 305 del Código Penal (usura). Brecha: norma sin laboratorio.
 
 Tecnológicos/comerciales:
 6. Simuladores bancarios (Bancolombia, Davivienda) — cuota fija y tabla. Brecha: solo su producto, sin todas las denominaciones ni comparador gota, requieren internet/cuenta.
-7. `paga-ya` original (Django+React, FIFO, demo gota) — base del presente. Brecha que abordamos: era operativo-ilegal (reja + usura + pago simulado como real); lo convertimos en educativo-legal.
+7. `paga-ya` original (Django+React, FIFO, demo gota) — base del presente. Los casos originales sirven para comparar tasas y costos en el simulador educativo.
 
 Vacío abordado: simulador abierto, local, con absolutamente todas las tasas + usura actualizable + comparador gota, sin mover dinero.
 

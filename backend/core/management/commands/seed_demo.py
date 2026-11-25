@@ -1,5 +1,5 @@
 """
-Datos demo SIMULADOR EDUCATIVO (legal, sin reja, sin préstamo real nuevo).
+Datos de demostración del simulador educativo.
 
 Uso:
     python manage.py seed_demo
@@ -7,7 +7,7 @@ Uso:
 Crea:
   - 1 admin, 2 prestadores (ahora rol educativo), 4 clientes
   - TasaUsura vigente educativa
-  - Préstamos históricos solo para comparar (sin reja)
+  - Préstamos históricos para la comparativa educativa
 """
 from datetime import timedelta
 from django.core.management.base import BaseCommand
@@ -94,11 +94,10 @@ class Command(BaseCommand):
                                 100000, 120000, 7, inicio_offset_dias=0)
             aplicar_pago_fifo(p1, p1.valor_cuota)
 
-            # 2) Histórico en MORA pedagógica (SIN reja): 5000 diarios x 24 días
+            # 2) Histórico en mora: 5000 diarios x 24 días
             p2 = crear_prestamo(maria, chepe, 'CUOTA_DIARIA', 'DIARIO',
                                 100000, 5000 * 24, 24, inicio_offset_dias=-20)
             aplicar_pago_fifo(p2, 15000)
-            # SIN reja_tumbada: eliminado por legalidad
             p2.actualizar_estado()
 
             # 3) Semanal al día: 500mil -> 600mil en 4 semanas
@@ -110,7 +109,7 @@ class Command(BaseCommand):
                                 300000, 360000, 2, inicio_offset_dias=-40)
             aplicar_pago_fifo(p4, 360000)
 
-            self.stdout.write('4 préstamos históricos creados (solo comparativa educativa, sin reja).')
+            self.stdout.write('4 préstamos históricos creados para la comparativa educativa.')
 
         chepe.perfil.refresh_from_db()
         patrona.perfil.refresh_from_db()

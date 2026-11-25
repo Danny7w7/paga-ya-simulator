@@ -4,7 +4,7 @@ title Paga-Ya Simulador - Arranque automatico
 cd /d "%~dp0"
 
 echo ============================================================
-echo   PAGA-YA SIMULADOR EDUCATIVO (legal, sin reja)
+echo   PAGA-YA SIMULADOR EDUCATIVO
 echo   Arranque automatico: instala, migra, puebla demo y levanta
 echo ============================================================
 echo.

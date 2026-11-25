@@ -1,4 +1,4 @@
-"""API JSON Simulador Educativo (legal). Sin reja, sin préstamo real."""
+"""API JSON del simulador educativo de microcrédito."""
 import json
 from datetime import datetime
 from django.http import JsonResponse
@@ -62,9 +62,6 @@ def prestamo_dict(p: Prestamo):
         'cuotas_vencidas': len(p.cuotas_vencidas()),
         'dias_mora': p.dias_mora,
         'dias_deuda': p.dias_mora,
-        'reja_tumbada': p.reja_tumbada,
-        'fecha_reja': p.fecha_reja.isoformat() if p.fecha_reja else None,
-        'nota_reja': p.nota_reja,
         'cuotas': cuotas,
     }
 
@@ -268,15 +265,6 @@ def api_crear_prestamo(request):
         p.valor_cuota = plan['valor_cuota']
         p.save()
     return ok(prestamo_dict(p))
-
-
-@csrf_exempt
-@role_required('prestador', 'admin')
-@require_http_methods(['POST'])
-def api_marcar_reja(request, prestamo_id):
-    """ELIMINADA por legalidad (Ley 1328/09 + Ley 2300/23).
-    Se conserva la ruta para devolver 410 Gone educativo."""
-    return fail('Función eliminada: la cobranza intimidante ("tumbar reja") está prohibida. Usa el Simulador y acuerdos de pago dignos.', status=410)
 
 
 # ---------- CLIENTE ----------
