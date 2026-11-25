@@ -480,7 +480,7 @@ def api_usura(request):
         'ea_max_pct': ea,
         'em_max_pct': T.convertir_desde_ea(ea, 'EM'),
         'fuente': 'Superfinanciera (actualizable por admin). Valor por defecto educativo.',
-        'nota_legal': 'Toda tasa EA superior a la usura configura usura (art. 305 CP). Este simulador bloquea/advierte.',
+        'nota_legal': 'Este simulador educativo compara tasas efectivas anuales con el tope configurado.',
     })
 
 
@@ -505,36 +505,46 @@ def api_tasas_convertir(request):
     try:
         valor = float(request.GET.get('valor', 0))
         tipo = (request.GET.get('tipo', 'EM') or 'EM').upper()
-        ea = T.convertir_a_ea(valor, tipo)
+        ea = T.convertir_a_ea(valor, tipo, decimales=None)
         tabla = T.tabla_tasas_desde_ea(ea)
         usura_ea = _usura_vigente_ea()
         return ok({
             'entrada': {'valor_pct': valor, 'tipo': tipo},
-            'ea_equiv_pct': ea,
+            'ea_equiv_pct': round(ea, 4),
             'em_equiv_pct': T.convertir_desde_ea(ea, 'EM'),
             'todas': tabla,
             'usura_ea': usura_ea,
-            'es_usura': ea > usura_ea,
+            'es_usura': T.comparar_con_tope(ea, usura_ea) > 0,
         })
     except ValueError as e:
         return fail(str(e))
 
 
 def api_gota_comparar(request):
-    """Compara un gota (100mil->120mil/7d) contra tasa legal. 100% educativo."""
+    """Compara la tasa anual implícita con el tope configurado."""
     try:
         prestado = int(request.GET.get('monto_prestado', 100000))
         total = int(request.GET.get('monto_total', 120000))
         dias = int(request.GET.get('dias', 7))
-        g = T.tasa_gota_implicita(prestado, total, dias)
+        g = T.tasa_gota_implicita(prestado, total, dias, decimales_ea=None)
+        ea_gota = g['ea_pct']
         usura_ea = _usura_vigente_ea()
-        veces = round(g['ea_pct'] / usura_ea, 1) if usura_ea else None
+        comparacion = T.comparar_con_tope(ea_gota, usura_ea)
+        resultado = {
+            -1: 'Queda por debajo del tope configurado.',
+            0: 'Iguala el tope configurado.',
+            1: 'Supera el tope configurado.',
+        }[comparacion]
+        veces = round(ea_gota / usura_ea, 1) if usura_ea else None
+        ea_visible = f"{ea_gota:.6f}".rstrip('0').rstrip('.')
+        g['ea_pct'] = round(ea_gota, 2)
         return ok({
             'gota': g,
             'usura_ea': usura_ea,
             'veces_usura': veces,
-            'mensaje': f"Ese gota equivale a {g['ea_pct']}% EA ({veces}x la usura). Ilegal por usura.",
-            'nota_legal': 'Simulación educativa, sin desembolso. No prestes ni cobres por fuera del sistema financiero.',
+            'es_usura': comparacion > 0,
+            'mensaje': f"Tasa equivalente {ea_visible}% EA. {resultado}",
+            'nota_legal': 'Cálculo educativo que supone el pago del monto total al final del plazo.',
         })
     except ValueError as e:
         return fail(str(e))
@@ -555,28 +565,28 @@ def api_simular(request):
             return fail('monto entre $10.000 y $100.000.000 (simulado)')
         if n < 1 or n > 60:
             return fail('n_cuotas entre 1 y 60')
-        if frec not in ('MENSUAL', 'QUINCENAL', 'SEMANAL', 'DIARIA'):
+        periodos = T.PERIODOS_POR_ANIO.get(frec)
+        if periodos is None:
             return fail('frecuencia inválida')
-        ea = T.convertir_a_ea(tasa_valor, tasa_tipo)
+        ea = T.convertir_a_ea(tasa_valor, tasa_tipo, decimales=None)
         em = T.convertir_desde_ea(ea, 'EM')
         usura_ea = _usura_vigente_ea()
-        es_usura = ea > usura_ea
-        # Para frecuencia no mensual se usa EM convertida a periódica equivalente
-        # de forma pedagógica: cuota mensual base prorrateada. Escalable a motor
-        # por frecuencia exacta en fase 2.
-        tabla = T.generar_tabla_amortizacion(monto, em, n)
+        es_usura = T.comparar_con_tope(ea, usura_ea) > 0
+        tasa_periodica_pct = T.ea_a_periodica_vencida(ea / 100, periodos) * 100
+        tabla = T.generar_tabla_amortizacion(monto, tasa_periodica_pct, n)
         s = Simulacion.objects.create(
             usuario=request.user, monto=monto,
             tasa_valor_pct=tasa_valor, tasa_tipo=tasa_tipo, n_cuotas=n,
-            frecuencia=frec, em_equiv_pct=em, ea_equiv_pct=ea,
+            frecuencia=frec, em_equiv_pct=em, ea_equiv_pct=round(ea, 4),
             cuota_valor=tabla['cuota_fija'], total_pagar=tabla['total_pagar'],
             total_intereses=tabla['total_intereses'], es_usura=es_usura,
             tabla_json=tabla['filas'],
         )
         out = simulacion_dict(s)
+        out['tasa_periodica_pct'] = round(tasa_periodica_pct, 4)
         out['usura_ea'] = usura_ea
-        out['advertencia'] = ('TASA EN USURA: supera el tope legal. Solo fines educativos.' if es_usura
-                              else 'Tasa dentro del tope. Recuerda: simulación sin desembolso real.')
+        out['advertencia'] = ('La tasa supera el tope configurado.' if es_usura
+                              else 'La tasa está dentro del tope configurado.')
         return ok(out)
     except ValueError as e:
         return fail(str(e))

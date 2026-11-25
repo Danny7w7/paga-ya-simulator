@@ -11,6 +11,7 @@ export default function Simulador() {
   const [gota, setGota] = useState({ monto_prestado: 100000, monto_total: 120000, dias: 7 })
   const [gotaRes, setGotaRes] = useState(null)
   const [msg, setMsg] = useState('')
+  const [msgGota, setMsgGota] = useState('')
 
   useEffect(() => {
     api.tiposTasa().then(setTipos).catch(() => {})
@@ -39,21 +40,24 @@ export default function Simulador() {
     catch (e) { setMsg('Error: ' + e.message) }
   }
 
-  const compararGota = async () => {
+  const compararGota = async (e) => {
+    e.preventDefault()
+    setMsgGota('')
+    setGotaRes(null)
     try { setGotaRes(await api.gotaComparar(gota.monto_prestado, gota.monto_total, gota.dias)) }
-    catch (e) { setMsg('Error: ' + e.message) }
+    catch (e) { setMsgGota('Error: ' + e.message) }
   }
 
   return (
     <>
       <h2>Simulador Educativo 📚 (sin plata real)</h2>
       <div className="card" style={{ borderColor: '#4ade80' }}>
-        <b>Usura vigente:</b> {usura ? `${usura.ea_max_pct}% EA (${usura.em_max_pct}% EM) — ${usura.vigencia}` : 'cargando...'}
-        <br /><span style={{ opacity: .7 }}>Toda tasa EA superior configura usura (art. 305 CP). Solo educación financiera.</span>
+        <b>Tope EA configurado:</b> {usura ? `${usura.ea_max_pct}% EA (${usura.em_max_pct}% EM) — ${usura.vigencia}` : 'cargando...'}
+        <br /><span style={{ opacity: .7 }}>Simulación educativa sin desembolso.</span>
       </div>
 
       <div className="card">
-        <h3>1. Simular crédito legal</h3>
+        <h3>1. Simular crédito</h3>
         <form onSubmit={simular}>
           <div className="row">
             <div><label>Monto simulado (COP)</label><input type="number" value={f.monto} onChange={set('monto')} /></div>
@@ -66,8 +70,8 @@ export default function Simulador() {
           </div>
           <div className="row">
             <div><label>N° cuotas</label><input type="number" value={f.n_cuotas} onChange={set('n_cuotas')} /></div>
-            <div><label>Frecuencia</label>
-              <select value={f.frecuencia} onChange={set('frecuencia')}>
+            <div><label htmlFor="simulacion-frecuencia">Frecuencia</label>
+              <select id="simulacion-frecuencia" value={f.frecuencia} onChange={set('frecuencia')}>
                 <option value="MENSUAL">Mensual</option><option value="QUINCENAL">Quincenal</option>
                 <option value="SEMANAL">Semanal</option><option value="DIARIA">Diaria (pedagógica)</option>
               </select>
@@ -90,8 +94,9 @@ export default function Simulador() {
 
       {res && (
         <div className="card">
-          <h3>Resultado {res.es_usura ? <span className="badge b-mora">EN USURA — solo educativo</span> : <span className="badge b-ok">TASA LEGAL</span>}</h3>
-          <p>EM <b>{res.em_equiv_pct}%</b> | EA <b>{res.ea_equiv_pct}%</b> | Cuota <b>{cop(res.cuota_valor)}</b> | Total <b>{cop(res.total_pagar)}</b> (intereses {cop(res.total_intereses)})</p>
+          <h3>Resultado {res.es_usura ? <span className="badge b-mora">SUPERA EL TOPE</span> : <span className="badge b-ok">DENTRO DEL TOPE</span>}</h3>
+          <p>EM <b>{res.em_equiv_pct}%</b> | EA <b>{res.ea_equiv_pct}%</b> | Tasa por cuota <b>{res.tasa_periodica_pct}%</b></p>
+          <p>Cuota {res.frecuencia.toLowerCase()} <b>{cop(res.cuota_valor)}</b> | Total <b>{cop(res.total_pagar)}</b> (intereses {cop(res.total_intereses)})</p>
           <p style={{ opacity: .8 }}>{res.advertencia}</p>
           <table><thead><tr><th>#</th><th>Cuota</th><th>Interés</th><th>Capital</th><th>Saldo</th></tr></thead>
             <tbody>{res.tabla.map(r => <tr key={r.numero}><td>{r.numero}</td><td>{cop(r.cuota)}</td><td>{cop(r.interes)}</td><td>{cop(r.abono_capital)}</td><td>{cop(r.saldo)}</td></tr>)}</tbody></table>
@@ -99,14 +104,27 @@ export default function Simulador() {
       )}
 
       <div className="card">
-        <h3>2. Comparar un gota contra lo legal</h3>
-        <div className="row">
-          <input type="number" value={gota.monto_prestado} onChange={e => setGota({ ...gota, monto_prestado: +e.target.value })} placeholder="Prestado" />
-          <input type="number" value={gota.monto_total} onChange={e => setGota({ ...gota, monto_total: +e.target.value })} placeholder="Total gota" />
-          <input type="number" value={gota.dias} onChange={e => setGota({ ...gota, dias: +e.target.value })} placeholder="Días" />
-        </div>
-        <button className="sec" onClick={compararGota}>Comparar</button>
-        {gotaRes && <p><b>{gotaRes.mensaje}</b><br />ED {gotaRes.gota.ed_pct}% | EM {gotaRes.gota.em_pct}% | EA {gotaRes.gota.ea_pct}%<br /><span style={{ opacity: .7 }}>{gotaRes.nota_legal}</span></p>}
+        <h3>2. Comparar un pagodiario con el tope</h3>
+        <form onSubmit={compararGota}>
+          <div className="row">
+            <div><label htmlFor="gota-capital">Monto prestado (COP)</label>
+              <input id="gota-capital" type="number" value={gota.monto_prestado} onChange={e => setGota({ ...gota, monto_prestado: +e.target.value })} /></div>
+            <div><label htmlFor="gota-total">Monto total a pagar (COP)</label>
+              <input id="gota-total" type="number" value={gota.monto_total} onChange={e => setGota({ ...gota, monto_total: +e.target.value })} /></div>
+            <div><label htmlFor="gota-dias">Plazo en días</label>
+              <input id="gota-dias" type="number" value={gota.dias} onChange={e => setGota({ ...gota, dias: +e.target.value })} /></div>
+          </div>
+          <button className="sec">Comparar</button>
+        </form>
+        {msgGota && <p role="alert">{msgGota}</p>}
+        {gotaRes && (
+          <p>
+            <b>{gotaRes.mensaje}</b><br />
+            Tope {gotaRes.usura_ea}% EA · Relación con el tope {gotaRes.veces_usura}×<br />
+            ED {gotaRes.gota.ed_pct}%{gotaRes.gota.em_pct !== null && ` | EM ${gotaRes.gota.em_pct}%`}<br />
+            <span style={{ opacity: .7 }}>{gotaRes.nota_legal}</span>
+          </p>
+        )}
       </div>
     </>
   )

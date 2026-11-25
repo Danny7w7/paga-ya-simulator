@@ -1,6 +1,13 @@
 """Tests motor tasas. Corre con: python manage.py test core.tests_tasas"""
-from django.test import SimpleTestCase
-from core import tasas as T
+import json
+from unittest.mock import patch
+
+from django.contrib.auth.models import User
+from django.test import RequestFactory, SimpleTestCase
+from django.utils import timezone
+
+from core import tasas as T, views
+from core.models import Simulacion
 
 
 class TasasTest(SimpleTestCase):
@@ -32,3 +39,64 @@ class TasasTest(SimpleTestCase):
     def test_gota_es_usura(self):
         g = T.tasa_gota_implicita(100000, 120000, 7)
         self.assertGreater(g['ea_pct'], 39.65)
+
+
+class SimulacionTasasTest(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    @patch('core.views._usura_vigente_ea', return_value=39.65)
+    def test_comparador_distingue_tasas_debajo_iguales_y_superiores_al_tope(self, _tope):
+        casos = [
+            (1_000_000, False, 'Queda por debajo del tope configurado.'),
+            (1_396_499, False, 'Queda por debajo del tope configurado.'),
+            (1_396_500, False, 'Iguala el tope configurado.'),
+            (1_396_501, True, 'Supera el tope configurado.'),
+        ]
+        for total, es_usura, estado in casos:
+            with self.subTest(total=total):
+                request = self.factory.get('/api/tasas/gota-comparar/', {
+                    'monto_prestado': 1_000_000,
+                    'monto_total': total,
+                    'dias': 365,
+                })
+                response = views.api_gota_comparar(request)
+                self.assertEqual(response.status_code, 200)
+                resultado = json.loads(response.content)['data']
+                self.assertEqual(resultado['es_usura'], es_usura)
+                self.assertIn(estado, resultado['mensaje'])
+
+    @patch('core.views._usura_vigente_ea', return_value=39.65)
+    def test_simular_calcula_cuota_y_amortizacion_por_frecuencia(self, _tope):
+        casos = {
+            'MENSUAL': (2.0, 47_280, 567_358),
+            'QUINCENAL': (0.9950, 44_410, 532_928),
+            'SEMANAL': (0.4580, 42_918, 515_009),
+            'DIARIA': (0.0651, 41_843, 502_119),
+        }
+        for frecuencia, (tasa, cuota, total) in casos.items():
+            with self.subTest(frecuencia=frecuencia):
+                request = self.factory.post('/api/simular/', {
+                    'monto': 500_000,
+                    'tasa_valor_pct': 2,
+                    'tasa_tipo': 'EM',
+                    'n_cuotas': 12,
+                    'frecuencia': frecuencia,
+                }, content_type='application/json')
+                request.user = User(username='simulacion-prueba')
+
+                with patch.object(Simulacion.objects, 'create', side_effect=self.crear_simulacion_temporal):
+                    response = views.api_simular(request)
+
+                self.assertEqual(response.status_code, 200)
+                resultado = json.loads(response.content)['data']
+                self.assertEqual(resultado['frecuencia'], frecuencia)
+                self.assertEqual(resultado['tasa_periodica_pct'], tasa)
+                self.assertEqual(resultado['cuota_valor'], cuota)
+                self.assertEqual(resultado['total_pagar'], total)
+                self.assertEqual(sum(fila['abono_capital'] for fila in resultado['tabla']), 500_000)
+                self.assertEqual(resultado['tabla'][-1]['saldo'], 0)
+
+    @staticmethod
+    def crear_simulacion_temporal(**campos):
+        return Simulacion(pk=1, created_at=timezone.now(), **campos)

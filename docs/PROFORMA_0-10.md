@@ -1,5 +1,5 @@
 # Proforma — Paga-Ya Simulador Educativo (puntos 0–10)
-Base [guía del curso en PDF](Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros-2.pdf), [versión Word](Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx) y evidencia de este repositorio.
+Este resumen cubre los puntos 0–10 de la proforma diligenciada. El presupuesto, la validación y los anexos están en la [versión Word](Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx).
 Proyecto: simulador educativo de microcrédito pagodiario legal. Sin desembolso real.
 
 ---
@@ -9,12 +9,12 @@ Proyecto: simulador educativo de microcrédito pagodiario legal. Sin desembolso 
 | Campo | Información |
 |---|---|
 | Nombre provisional | Paga-Ya Simulador Educativo |
-| Integrantes y programa | [PENDIENTE_EQUIPO — nombres, códigos, Ingeniería de Sistemas / Electrónica] |
-| Curso / grupo | [PENDIENTE] |
-| Docente | [PENDIENTE] |
-| Fecha de presentación | [PENDIENTE] |
+| Integrantes y programa | Danny Zabaleta y Daniel Pacheco, Ingeniería de Sistemas |
+| Curso / grupo | Finanzas para Ingenieros, octavo semestre |
+| Docente | José Alcalá |
+| Fecha de presentación | 16 de septiembre de 2026, según la proforma original |
 | Modalidad de prototipo | Software / simulador web |
-| Versión de la propuesta | v1.0 — puntos 0–10 |
+| Versión de la propuesta | v1.1 |
 
 Repositorio: https://github.com/Danny7w7/paga-ya-simulator — rama `main`.
 
@@ -22,35 +22,37 @@ Repositorio: https://github.com/Danny7w7/paga-ya-simulator — rama `main`.
 
 ## 1. Título de la propuesta
 
-**Simulador web de microcrédito pagodiario legal con todas las tasas colombianas y control de usura para estudiantes y prestadores informales**
+**Simulador web de microcrédito pagodiario para comparar tasas, cuotas y costo total**
 
 Contiene lo exigido por la guía:
 - Producto: simulador web (Django 5.1 + React 18 + Vite).
-- Componente financiero: conversión de tasas (EM, EA, Nominal MV/MA/TV/TA/SV/SA/AV/AA, Periódica, Diaria/Semanal), cuota fija, tabla de amortización y tope de usura Superfinanciera.
+- Componente financiero. Conversión entre 14 denominaciones, cuota fija, tabla de amortización y comparación con el tope configurado.
 - Usuario/contexto: estudiantes de Finanzas para Ingenieros y prestadores/clientes pagodiario en aula y trabajo de campo.
 
 ---
 
 ## 2. Resumen ejecutivo
 
-El pagodiario informal en Colombia opera con tasas como 100mil→120mil en 7 días (20% semanal, ~1.344.943% EA verificado en `backend/core/tasas.py:tasa_gota_implicita`), muy por encima de la usura (~39,65% EA educativa en `TasaUsura`). El problema es doble: exclusión del crédito formal y analfabetismo en tasas. La solución es Paga-Ya Simulador Educativo, extensión legal del sistema `paga-ya`: conserva usuarios y trazabilidad pero reemplaza el préstamo real por `Simulacion` sin desembolso (`models.py:Simulacion`), con motor puro `tasas.py` que convierte absolutamente todas las tasas por pivote EA, calcula cuota fija Price y tabla de amortización, bloquea/advierte usura y compara gota-vs-legal. Metodología aplicada cuantitativa: diseño del motor, desarrollo modular Django/React, pruebas unitarias (`tests_tasas.py`, 5/5 OK) y validación contra casos conocidos más `npm run build` verificado. Resultado esperado: simulador funcional en `/simulador` que permite decidir con criterio (¿esta tasa es usura? ¿cuánto pago en total?) y sirve como evidencia transdisciplinaria Finanzas–Ingeniería sin mover plata real.
+El crédito pagodiario forma parte de las opciones de financiación de algunos micronegocios colombianos. Las tasas expresadas en días o semanas dificultan la comparación con ofertas expresadas en tasa efectiva anual (EA). Paga-Ya Simulador Educativo convierte 14 denominaciones de tasa, calcula la cuota con la tasa efectiva del período de pago y genera una tabla de amortización. El comparador convierte a EA el costo de un crédito con un pago final y muestra si la tasa queda por debajo, iguala o supera el tope configurado. El valor de 39,65 % EA se usa como referencia educativa.
+
+La metodología combina diseño del motor financiero, desarrollo modular y validación con casos reproducibles. Las pruebas cubren cuatro frecuencias de pago y tres casos del comparador frente al tope. Además, se midió el tiempo de respuesta en 30 solicitudes locales. El simulador ofrece un entorno para practicar con datos ficticios en `/simulador`.
 
 ---
 
 ## 3. Planteamiento del problema
 
-**Situación actual y evidencia.** El crédito pagodiario atiende a población sin acceso bancario con cobro diario/semanal en efectivo. El sistema base `paga-ya` modelaba esta modalidad con los modelos `Prestamo` y `Cuota` (`models.py`), reparto FIFO (`utils.py:aplicar_pago_fifo`) y el caso de demostración `100mil→120mil/7d` (`seed_demo.py`).
+**Situación actual y evidencia.** En la EMICRON 2024, el 22,9 % de los micronegocios que solicitaron crédito en 2023 acudió a prestamistas gota a gota. [DANE (2025), p. 32](https://www.dane.gov.co/files/operaciones/EMICRON/bol-EMICRON-2024.pdf).
 **Causas.** Desconocimiento de equivalencias (EM vs EA vs Nominal MV) y ausencia de un comparador con el tope de usura.
-**Afectados.** Clientes pagodiario (sobre-endeudamiento), prestadores informales (riesgo penal art. 305 CP por usura) y estudiantes (aprenden finanzas sin laboratorio).
-**Consecuencias financieras/de aprendizaje.** Pago de 33.920x la usura en el ejemplo (1.344.943% EA / 39,65%), sin tabla de amortización ni TAE visibles.
+**Afectados.** Usuarios de crédito pagodiario que necesitan estimar su costo y estudiantes que deben aplicar equivalencias financieras.
+**Consecuencias financieras y de aprendizaje.** Con un pago único de $120.000 siete días después de recibir $100.000, el 20 % del período equivale a 1.344.943,72 % EA. El caso permite practicar la comparación en la misma unidad.
 **Limitaciones actuales.** El `paga-ya` original utiliza pagos simulados (`models.py:Pago`), una clave fija y `DEBUG=True` (`settings.py`), y un reloj para simular vencimientos (`models.py:RelojSistema`).
-**Situación deseada.** Mismo acceso web, pero solo simulación: el usuario ingresa monto + tasa en cualquier denominación, ve todas las equivalencias, su cuota/total/intereses y si es usura, y compara el gota antes de decidir.
+**Situación deseada.** Visualizar las equivalencias, la cuota y el costo total, y comparar la EA con un tope de referencia usando datos simulados.
 
 ---
 
 ## 4. Pregunta de investigación
 
-¿De qué manera un simulador web que convierte todas las tasas colombianas a EA, calcula cuota fija y tabla de amortización y contrasta contra la usura vigente puede facilitar la comprensión del costo real del microcrédito pagodiario y desincentivar la usura en estudiantes y usuarios pagodiario en aula y campo?
+¿Cómo puede un simulador web presentar tasas equivalentes, cuotas y costos comparables para analizar un microcrédito pagodiario en el aula?
 
 Estructura guía: [simulador web] + [facilitar comprensión/comparación del costo] + [microcrédito pagodiario] + [aula/campo].
 
@@ -58,17 +60,17 @@ Estructura guía: [simulador web] + [facilitar comprensión/comparación del cos
 
 ## 5. Justificación
 
-- **Académica.** Laboratorio verificable para Finanzas para Ingenieros: equivalencias, anualidades y usura con código + tests, no solo tablero. Reutiliza un sistema real y lo legaliza, aprendizaje por refactorización.
-- **Financiera.** Hace visible lo invisible: TAE, total pagado, intereses y veces-usura. Previene usura y sobre-endeudamiento con números, no con sermones.
-- **Tecnológica.** Demuestra extensión modular escalable (nuevo `tasas.py` puro + `TasaUsura/Simulacion` + 7 endpoints) sin reconstruir auth/usuarios; mismo patrón JsonResponse, migraciones versionadas, build frontend verificado.
-- **Utilidad.** Estudiante simula tarea; prestador/cliente compara su gota en 30 segundos en `/simulador`; docente usa casos (20% semanal = usura) en clase.
-- **Escalabilidad.** Motor sin I/O → reutilizable en móvil, API pública, nuevas frecuencias exactas, carga masiva de usura histórica SFC, multi-sede. Sin captación ni desembolso, escala sin licencia financiera (Dec. 1981/88).
+- **Académica.** Laboratorio para aplicar equivalencias y anualidades a casos de crédito pagodiario.
+- **Financiera.** Presenta la EA, el total pagado, los intereses y la relación con el tope de referencia.
+- **Tecnológica.** El motor financiero funciona de forma independiente de la interfaz. Django conserva los usuarios y las simulaciones, y React presenta los resultados.
+- **Utilidad.** El estudiante puede comparar casos y comprobar qué cambia cuando elige otra frecuencia de pago.
+- **Escalabilidad.** El motor se puede reutilizar en otra interfaz y ampliar para cargar referencias históricas por modalidad y vigencia. El presupuesto incluye un VPS de demostración con dominio, HTTPS y copias de seguridad.
 
 ---
 
 ## 6. Objetivo general
 
-Diseñar un simulador web que convierta todas las tasas colombianas a su equivalente efectivo, calcule cuota fija y tabla de amortización y valide contra la usura vigente, para apoyar decisiones de microcrédito pagodiario legal en contexto académico y de campo.
+Diseñar un simulador web que convierta tasas, calcule la cuota y la amortización según la frecuencia y compare la tasa equivalente con un tope de referencia, para apoyar la interpretación del costo del crédito pagodiario en el aula.
 
 Verbo + prototipo + finalidad financiera + contexto, según guía.
 
@@ -78,46 +80,48 @@ Verbo + prototipo + finalidad financiera + contexto, según guía.
 
 1. Caracterizar el modelo gota (monto, cuota lineal, mora y reparto FIFO) a partir del código de `paga-ya` para documentar los casos históricos que sirven de comparación.
 2. Diseñar el motor de tasas con pivote EA que soporte EM, EA, Nominal MV/MA/TV/TA/SV/SA/AV/AA, Periódica y Diaria/Semanal, con fórmulas documentadas y precisión a 4 decimales. Evidencia: `tasas.py` + tabla de equivalencias.
-3. Desarrollar el módulo de simulación (`TasaUsura`, `Simulacion`, endpoints `/tasas/*`, `/simular`) y la página `/simulador` con tabla de amortización y comparador gota-vs-legal, sin desembolso real. Evidencia: migración `0002`, build Vite OK.
-4. Validar exactitud financiera y técnica con 5 pruebas unitarias (ida/vuelta EM↔EA, nominal MV, cuota/tabla, gota=usura), casos conocidos (2% EM y 24% NAMV equivalen a 26,82% EA) y una prueba de `/simular/`. Evidencia en `tests_tasas.py` y el registro de pruebas.
+3. Desarrollar el módulo y la página `/simulador` con amortización según la frecuencia y comparación frente al tope configurado.
+4. Verificar la conversión de tasas, la amortización y la comparación con el tope mediante casos reproducibles, y medir el tiempo de respuesta de la API en un entorno local. La evidencia automatizada está en `backend/core/tests_tasas.py`.
 
 ---
 
 ## 8. Usuarios, beneficiarios y contexto de uso
 
-- **Primario — Estudiante (rol cliente/prestador en demo).** Necesita convertir tasas y ver costo total sin saber fórmulas de memoria. Conocimiento: matemática básica. Escenario: aula/lab con `http://localhost:5173/simulador`. Decisión: ¿qué tasa conviene? ¿es usura?
-- **Secundario — Prestador/cliente pagodiario real.** Necesita comparar su gota en lenguaje simple (veces-usura, $ total). Conocimiento: uso WhatsApp. Escenario: campo con celular. Decisión: no prestar/pagar usura, buscar alternativa formal.
-- **Terciario — Docente/admin.** Carga `TasaUsura` mensual (`POST /tasas/usura/actualizar/`), revisa simulaciones y utiliza los casos históricos en clase.
+- **Estudiante.** Practica la conversión de tasas y la interpretación del costo total con casos ficticios en el aula.
+- **Usuario de crédito pagodiario.** Consulta qué significa la tasa equivalente y cómo se compara con la referencia desde un celular.
+- **Docente o administrador.** Configura el tope de referencia y usa casos de demostración en clase.
 - Sin desembolso ni datos sensibles reales; solo simulaciones guardadas por usuario (`mis-simulaciones/`).
 
 ---
 
 ## 9. Antecedentes y estado de soluciones
 
-Financieros (brecha: no conectan con pagodiario ni con todas las tasas en un simulador local):
-1. Superfinanciera — certificaciones mensuales de usura y microcrédito. Aprendizaje: tope legal EA. Brecha: solo publica tasa, no simula.
-2. Banco de la República — conceptos de tasa efectiva y nominal. Aprendizaje: base teórica. Brecha: sin herramienta.
-3. Ross, Westerfield & Jaffe (2012), Finanzas corporativas — valor del dinero en el tiempo. Brecha: enfoque corporativo, no microdiario.
-4. Horngren, Datar & Rajan (2012), Contabilidad de costos — costo de servir. Brecha: no aplica a usura.
-5. Artículo 305 del Código Penal (usura). Brecha: norma sin laboratorio.
+Investigación y fundamentos
 
-Tecnológicos/comerciales:
-6. Simuladores bancarios (Bancolombia, Davivienda) — cuota fija y tabla. Brecha: solo su producto, sin todas las denominaciones ni comparador gota, requieren internet/cuenta.
-7. `paga-ya` original (Django+React, FIFO, demo gota) — base del presente. Los casos originales sirven para comparar tasas y costos en el simulador educativo.
+1. DANE (2025) documenta el uso del crédito informal entre micronegocios. [EMICRON 2024](https://www.dane.gov.co/files/operaciones/EMICRON/bol-EMICRON-2024.pdf).
+2. Iregui-Bohórquez et al. (2016) estudian los factores asociados al acceso al crédito formal e informal. [Banco de la República](https://repositorio.banrep.gov.co/bitstream/handle/20.500.12134/6267/be_956.pdf).
+3. Tobar-Cruz y Ruiz-Martínez (2025) analizan la relación entre crédito informal, costos y formalización de micronegocios. [Banco de la República](https://doi.org/10.32468/be.1302).
+4. García-Bohórquez (2012) evalúa el efecto de la educación financiera sobre conocimientos y habilidades. [Banco de la República](https://doi.org/10.32468/be.687).
+5. Dahlquist y Knight (2022) presentan los fundamentos de las anualidades y la amortización. [OpenStax](https://openstax.org/books/principles-finance/pages/8-3-loan-amortization).
 
-Vacío abordado: simulador abierto, local, con absolutamente todas las tasas + usura actualizable + comparador gota, sin mover dinero.
+Herramientas comparadas
+
+6. El simulador de conversión de tasas de la SFC permite calcular equivalencias. Paga-Ya añade amortización y un caso de crédito pagodiario. [Simulador de la SFC](https://www.superfinanciera.gov.co/publicaciones/61554/consumidor-financieroinformacion-generalsimulador-de-conversion-de-tasas-de-interes-61554/).
+7. El simulador de crédito de consumo de Bancolombia estima cuotas y plan de pagos de sus productos. Paga-Ya permite practicar con 14 denominaciones y un tope configurable. [Simulador de Bancolombia](https://www.bancolombia.com/personas/creditos/consumo/simulador-credito-consumo).
+
+Paga-Ya reúne conversiones, amortización y comparación con un tope configurable en un ejercicio reproducible.
 
 ---
 
 ## 10. Marco conceptual financiero
 
-Sustento y cómo se incorpora en `paga-ya-simulador` (fórmulas en COP/%):
+El motor financiero aplica las siguientes fórmulas, con tasas expresadas en tanto por uno y montos en COP.
 
 - **Tasa efectiva vs nominal (Superfinanciera; BancoRep).** Efectiva capitaliza; nominal solo divide: `i_per = j/m`. En código: `tasas.py:nominal_a_periodica`, `periodica_vencida_a_ea: (1+i)^m-1`. El usuario ingresa `NAMV 24%` y el sistema muestra `EM 2,00% → EA 26,82%` (`convertir_a_ea`, `tabla_tasas_desde_ea`).
 - **Vencida vs anticipada.** `iv = ia/(1-ia)`; `EA = (1+iv)^m-1`. Implementado en `periodica_anticipada_a_ea`, `ea_a_periodica_anticipada`. Cubre NAMA/NATA/NASA/NAAA y PMA.
-- **Equivalencia por pivote EA.** Toda tasa → EA → todas. Garantiza “absolutamente todas”: EM, EA, NAMV/NAMA/NATV/NATA/NASV/NASA/NAAV/NAAA, PMV/PMA, ED/ES. Verificado: `EA 26,8242% → EM 2,0, NAMV 24,0, ED 0,0651` (smoke).
-- **Anualidad cuota fija (Price) y amortización (Ross et al.).** `R = P*i/(1-(1+i)^-n)` en `cuota_fija`; tabla con `interés=saldo*i`, `abono=R-interés` en `generar_tabla_amortizacion` (ajuste redondeo última cuota). Ej.: 500k, 2% EM, 12 → cuota 47.280.
-- **Usura como regla de decisión (art. 305 CP; SFC).** `es_usura = EA > usura_EA` (`TasaUsura`, `_usura_vigente_ea`, default educativo 39,65% EA). Si usura: badge + advertencia, se guarda pero no se avala. Ej.: gota 20% en 7d → `EA 1.344.943,72%` (`tasa_gota_implicita: (1+i)^(365/d)-1`) = 33.920x usura → mensaje “Ilegal por usura”.
-- **Costo total y costo de oportunidad.** `total_pagar = Σcuotas`, `total_intereses = total-monto`. El comparador muestra gota vs legal en $ y en veces-usura para decidir.
+- **Equivalencia por pivote EA.** Cada una de las 14 denominaciones admitidas se convierte a EA. Para la cuota se usa `i = (1 + EA)^(1/m) − 1`, con `m` de 12, 24, 52 o 365 según la frecuencia.
+- **Cuota fija Price y amortización.** `R = P*i/(1-(1+i)^-n)`. Con $500.000 a 2 % EM en 12 cuotas, la cuota mensual es $47.280 y la semanal es $42.918 antes del ajuste final.
+- **Comparación.** Para un pago final, `EA = (total/capital)^(365/días) − 1`. El comparador informa si queda por debajo, iguala o supera el tope configurado. El valor de referencia de 39,65 % EA es educativo.
+- **Costo total.** Se suman las cuotas de la tabla y se obtiene el total de intereses como la diferencia entre el total pagado y el capital.
 
-Fuentes preliminares (APA 7, ampliar en secc 28): Banco de la República. (s.f.). Tasas de interés; Superintendencia Financiera de Colombia. (s.f.). Certificación de usura y microcrédito; Ross, S. A., Westerfield, R. W., & Jaffe, J. F. (2012). Finanzas corporativas (9.ª ed.). McGraw-Hill; Horngren, C. T., Datar, S. M., & Rajan, M. V. (2012). Contabilidad de costos (14.ª ed.). Pearson; Congreso de Colombia. (2009). Ley 1328; (2023). Ley 2300; Código Penal, art. 305.
+Las referencias completas están en la sección 28 de la [proforma](Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx).

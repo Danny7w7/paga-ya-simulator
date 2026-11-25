@@ -8,6 +8,7 @@ Efectiva Diaria/Semanal (para comparar el gota).
 
 Sin dependencias externas. Puro + testeable.
 """
+from math import expm1, isclose, isfinite, log1p
 
 # m = periodos por año para cada nominal
 M_POR_NOMINAL = {
@@ -15,6 +16,13 @@ M_POR_NOMINAL = {
     'NATV': 4, 'NATA': 4,
     'NASV': 2, 'NASA': 2,
     'NAAV': 1, 'NAAA': 1,
+}
+
+PERIODOS_POR_ANIO = {
+    'MENSUAL': 12,
+    'QUINCENAL': 24,
+    'SEMANAL': 52,
+    'DIARIA': 365,
 }
 
 TIPOS_TASA = [
@@ -53,19 +61,19 @@ def nominal_a_periodica(j_nominal_pct: float, m: int, anticipada: bool = False) 
     return j / m
 
 
-def periodica_vencida_a_ea(i_per: float, m: int) -> float:
-    return (1 + i_per) ** m - 1
+def periodica_vencida_a_ea(i_per: float, m: float) -> float:
+    return expm1(m * log1p(i_per))
 
 
 def periodica_anticipada_a_ea(ia: float, m: int) -> float:
     if ia >= 1:
         raise ValueError("Tasa anticipada inválida (>=100%)")
     iv = ia / (1 - ia)  # vencida equivalente del periodo
-    return (1 + iv) ** m - 1
+    return periodica_vencida_a_ea(iv, m)
 
 
 def ea_a_periodica_vencida(ea_tanto: float, m: int) -> float:
-    return (1 + ea_tanto) ** (1 / m) - 1
+    return expm1(log1p(ea_tanto) / m)
 
 
 def ea_a_periodica_anticipada(ea_tanto: float, m: int) -> float:
@@ -73,43 +81,41 @@ def ea_a_periodica_anticipada(ea_tanto: float, m: int) -> float:
     return iv / (1 + iv)
 
 
-def convertir_a_ea(valor_pct: float, tipo: str) -> float:
-    """Cualquier tasa (en %) -> E.A. (en %, redondeada a 4 decimales)."""
+def convertir_a_ea(valor_pct: float, tipo: str, *, decimales: int | None = 4) -> float:
+    """Convierte a EA en porcentaje. Con decimales=None conserva la precisión de cálculo."""
     t = (tipo or '').upper().strip()
     if t not in TIPOS_VALIDOS:
         raise ValueError(f"Tipo de tasa inválido: {tipo}. Válidos: {sorted(TIPOS_VALIDOS)}")
-    if valor_pct < 0 or valor_pct > 1000:
+    if not 0 <= valor_pct <= 1000:
         raise ValueError("Tasa fuera de rango razonable (0-1000%)")
 
     v = float(valor_pct)
     if t == 'EA' or t == 'NAAV':
-        return round(v, 4)
-    if t == 'EM' or t == 'PMV':
-        ea = periodica_vencida_a_ea(_pct_a_tanto(v), 12)
-        return round(_tanto_a_pct(ea), 4)
-    if t == 'PMA':
-        ea = periodica_anticipada_a_ea(_pct_a_tanto(v), 12)
-        return round(_tanto_a_pct(ea), 4)
-    if t == 'ED':
-        ea = periodica_vencida_a_ea(_pct_a_tanto(v), 365)
-        return round(_tanto_a_pct(ea), 4)
-    if t == 'ES':
-        ea = periodica_vencida_a_ea(_pct_a_tanto(v), 52)
-        return round(_tanto_a_pct(ea), 4)
-    if t in M_POR_NOMINAL:
-        m = M_POR_NOMINAL[t]
-        anticipada = t.endswith('A') and t != 'NAAV'
-        # NAAA es caso especial: nominal anticipado anual
-        if t == 'NAAA':
-            ea = periodica_anticipada_a_ea(_pct_a_tanto(v), 1)
-            return round(_tanto_a_pct(ea), 4)
-        i_per = nominal_a_periodica(v, m, anticipada=False)
-        if anticipada:
-            ea = periodica_anticipada_a_ea(i_per, m)
+        return v if decimales is None else round(v, decimales)
+
+    try:
+        if t in ('EM', 'PMV'):
+            ea = periodica_vencida_a_ea(_pct_a_tanto(v), PERIODOS_POR_ANIO['MENSUAL'])
+        elif t == 'PMA':
+            ea = periodica_anticipada_a_ea(_pct_a_tanto(v), PERIODOS_POR_ANIO['MENSUAL'])
+        elif t == 'ED':
+            ea = periodica_vencida_a_ea(_pct_a_tanto(v), PERIODOS_POR_ANIO['DIARIA'])
+        elif t == 'ES':
+            ea = periodica_vencida_a_ea(_pct_a_tanto(v), PERIODOS_POR_ANIO['SEMANAL'])
         else:
-            ea = periodica_vencida_a_ea(i_per, m)
-        return round(_tanto_a_pct(ea), 4)
-    raise ValueError(f"Conversión no implementada para {t}")
+            m = M_POR_NOMINAL[t]
+            i_per = nominal_a_periodica(v, m)
+            if t.endswith('A'):
+                ea = periodica_anticipada_a_ea(i_per, m)
+            else:
+                ea = periodica_vencida_a_ea(i_per, m)
+    except OverflowError as error:
+        raise ValueError("La tasa efectiva anual excede el rango del simulador") from error
+
+    ea_pct = _tanto_a_pct(ea)
+    if not isfinite(ea_pct):
+        raise ValueError("La tasa efectiva anual excede el rango del simulador")
+    return ea_pct if decimales is None else round(ea_pct, decimales)
 
 
 def convertir_desde_ea(ea_pct: float, tipo_destino: str) -> float:
@@ -157,23 +163,30 @@ def ea_desde_em(em_pct: float) -> float:
     return convertir_a_ea(em_pct, 'EM')
 
 
-def cuota_fija(monto: int, em_pct: float, n: int) -> int:
-    """Cuota fija Price con tasa EM. Retorna COP redondeado."""
+def comparar_con_tope(ea_pct: float, tope_ea_pct: float) -> int:
+    """Retorna -1, 0 o 1 según la tasa esté debajo, iguale o supere el tope EA."""
+    if isclose(ea_pct, tope_ea_pct, rel_tol=1e-12):
+        return 0
+    return 1 if ea_pct > tope_ea_pct else -1
+
+
+def cuota_fija(monto: int, tasa_periodica_pct: float, n: int) -> int:
+    """Cuota fija Price con la tasa efectiva por cuota. Retorna COP redondeado."""
     if monto <= 0 or n < 1:
         raise ValueError("Monto y n inválidos")
-    i = _pct_a_tanto(float(em_pct))
+    i = _pct_a_tanto(tasa_periodica_pct)
     if i < 0:
         raise ValueError("Tasa negativa")
     if i == 0:
         return round(monto / n)
-    r = monto * i / (1 - (1 + i) ** (-n))
+    r = monto * i / -expm1(-n * log1p(i))
     return round(r)
 
 
-def generar_tabla_amortizacion(monto: int, em_pct: float, n: int) -> dict:
+def generar_tabla_amortizacion(monto: int, tasa_periodica_pct: float, n: int) -> dict:
     """Tabla cuota fija. Retorna cuotas + totales. Todo en COP."""
-    i = _pct_a_tanto(float(em_pct))
-    cuota = cuota_fija(monto, em_pct, n)
+    i = _pct_a_tanto(tasa_periodica_pct)
+    cuota = cuota_fija(monto, tasa_periodica_pct, n)
     saldo = float(monto)
     filas = []
     total_intereses = 0
@@ -204,19 +217,23 @@ def generar_tabla_amortizacion(monto: int, em_pct: float, n: int) -> dict:
     }
 
 
-def tasa_gota_implicita(monto_prestado: int, monto_total_gota: int, dias_plazo: int) -> dict:
+def tasa_gota_implicita(
+    monto_prestado: int, monto_total_gota: int, dias_plazo: int, *, decimales_ea: int | None = 2,
+) -> dict:
     """Convierte un 'gota' (100mil->120mil/7d) a tasas formales para comparar contra usura."""
     if monto_prestado <= 0 or monto_total_gota < monto_prestado or dias_plazo < 1:
         raise ValueError("Parámetros gota inválidos")
-    i_periodo = (monto_total_gota / monto_prestado) - 1  # tanto en el plazo
-    # llevar a EA: (1+i)^(365/dias)
-    ea_tanto = (1 + i_periodo) ** (365 / dias_plazo) - 1
-    ea_pct = _tanto_a_pct(ea_tanto)
-    em_pct = convertir_desde_ea(min(ea_pct, 1e9), 'EM') if ea_pct < 1e9 else float('inf')
-    ed_pct = _tanto_a_pct((1 + i_periodo) ** (1 / dias_plazo) - 1)
+    try:
+        i_periodo = (monto_total_gota - monto_prestado) / monto_prestado
+        ed_pct = _tanto_a_pct(ea_a_periodica_vencida(i_periodo, dias_plazo))
+        ea_pct = _tanto_a_pct(periodica_vencida_a_ea(i_periodo, 365 / dias_plazo))
+    except OverflowError as error:
+        raise ValueError("La tasa efectiva anual excede el rango del simulador") from error
+    if not isfinite(ea_pct):
+        raise ValueError("La tasa efectiva anual excede el rango del simulador")
     return {
         'i_plazo_pct': round(i_periodo * 100, 2),
         'ed_pct': round(ed_pct, 4),
-        'em_pct': round(em_pct, 4) if em_pct != float('inf') else None,
-        'ea_pct': round(ea_pct, 2),
+        'em_pct': convertir_desde_ea(ea_pct, 'EM') if ea_pct < 1e9 else None,
+        'ea_pct': ea_pct if decimales_ea is None else round(ea_pct, decimales_ea),
     }

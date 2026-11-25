@@ -1,12 +1,12 @@
 # 📚 Paga-Ya Simulador Educativo
 
-Sistema web **educativo** para simular microcrédito pagodiario legal con **todas las tasas colombianas**
-(EM, EA, Nominal MV/MA/TV/TA/SV/SA/AV/AA, Periódica, Diaria/Semanal), control de **usura Superfinanciera**
-y comparativa gota-vs-legal. **No desembolsa ni cobra plata real.**
+Sistema web **educativo** para simular microcrédito pagodiario. Convierte **14 denominaciones de tasa**,
+calcula la amortización según la frecuencia de pago y compara la tasa efectiva anual
+con un tope configurable. **No desembolsa ni cobra plata real.**
 
-La [propuesta del proyecto](docs/PROFORMA_0-10.md) y la guía del curso
-en [Word](docs/Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx) y
-[PDF](docs/Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros-2.pdf) están en `docs/`.
+La proforma diligenciada está en [Word](docs/Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros.docx)
+y [PDF](docs/Proforma_Propuesta_Prototipo_Finanzas_para_Ingenieros-2.pdf).
+También está disponible el [resumen de los puntos 0–10](docs/PROFORMA_0-10.md).
 
 | Capa | Tecnología |
 |---|---|
