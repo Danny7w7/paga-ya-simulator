@@ -1,131 +1,291 @@
 import { useEffect, useState } from 'react'
 import { api, cop } from '../api'
+import './Simulador.css'
 
-/* Simulador educativo: todas las tasas, usura y comparativa gota. Sin desembolso real. */
-export default function Simulador() {
-  const [tipos, setTipos] = useState([])
-  const [usura, setUsura] = useState(null)
-  const [f, setF] = useState({ monto: 500000, tasa_valor_pct: 2.0, tasa_tipo: 'EM', n_cuotas: 12, frecuencia: 'MENSUAL' })
-  const [res, setRes] = useState(null)
+const inicial = {
+  monto: 100000,
+  tasa: 2,
+  tipo: 'EM',
+  cuotas: 1,
+  frecuencia: 'MENSUAL',
+  cuotaDiaria: 4000,
+  dias: 30,
+}
+
+const frecuencias = {
+  MENSUAL: 'Mensual',
+  QUINCENAL: 'Quincenal',
+  SEMANAL: 'Semanal',
+  DIARIA: 'Diaria',
+}
+
+const formatoTasa = new Intl.NumberFormat('es-CO', { maximumFractionDigits: 4 })
+const porcentaje = (valor) => `${formatoTasa.format(valor)} %`
+
+function datosCredito(f) {
+  return {
+    monto: Number(f.monto),
+    tasa_valor_pct: Number(f.tasa),
+    tasa_tipo: f.tipo,
+    n_cuotas: Number(f.cuotas),
+    frecuencia: f.frecuencia,
+  }
+}
+
+async function calcular(f) {
+  const credito = datosCredito(f)
+  const total = Number(f.cuotaDiaria) * Number(f.dias)
+  const [formal, informal] = await Promise.all([
+    api.previsualizar(credito),
+    api.gotaComparar(credito.monto, total, Number(f.dias), 'DIARIA'),
+  ])
+  return { formal, informal, total, dias: Number(f.dias), f }
+}
+
+function Indicadores({ datos }) {
+  return (
+    <dl className="sim-indicadores">
+      {datos.map(([nombre, valor]) => (
+        <div key={nombre}><dt>{nombre}</dt><dd>{valor}</dd></div>
+      ))}
+    </dl>
+  )
+}
+
+function Comparacion({ resultado }) {
+  const { formal, informal, total, dias } = resultado
+  const diferencia = total - formal.total_pagar
+  const frecuencia = frecuencias[formal.frecuencia].toLowerCase()
+  const cuotasDiarias = informal.cuota_diaria === informal.ultima_cuota
+    ? cop(informal.cuota_diaria)
+    : `${cop(informal.cuota_diaria)} · última ${cop(informal.ultima_cuota)}`
+  const filas = [
+    ['Capital recibido', cop(formal.monto), cop(formal.monto)],
+    ['Forma de pago', `${formal.n_cuotas} ${formal.n_cuotas === 1 ? 'cuota' : 'cuotas'} · frecuencia ${frecuencia}`, `${dias} cobros diarios`],
+    ['Valor por pago', cop(formal.cuota_valor), cuotasDiarias],
+    ['Costo sobre el capital', cop(formal.total_intereses), cop(total - formal.monto)],
+    ['Tasa efectiva anual', porcentaje(formal.ea_equiv_pct), porcentaje(informal.gota.ea_pct)],
+    ['Total a devolver', cop(formal.total_pagar), cop(total)],
+  ]
+
+  return (
+    <section className="card sim-panel sim-comparacion" aria-labelledby="comparacion-titulo">
+      <h2 id="comparacion-titulo">Lo que cambia al pagar el mismo capital</h2>
+      <p className="sim-diferencia">
+        {diferencia === 0 ? 'Los totales de estos ejemplos coinciden.'
+          : <>Diferencia entre los totales: <strong>{cop(Math.abs(diferencia))}.</strong></>}
+      </p>
+      <table className="sim-tabla-comparativa">
+      <thead><tr><th scope="col">Concepto</th><th scope="col">Crédito formal</th><th scope="col">Cobros diarios</th></tr></thead>
+        <tbody>
+          {filas.map(([nombre, a, b]) => (
+            <tr key={nombre}><th scope="row">{nombre}</th><td>{a}</td><td>{b}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="sim-nota">El total depende del plazo y las condiciones de cada ejemplo. La tasa efectiva anual (EA) muestra ambos costos en una escala equivalente.</p>
+    </section>
+  )
+}
+
+export default function Simulador({ user }) {
+  const [tipos, setTipos] = useState([{ codigo: 'EM', nombre: 'Efectiva mensual' }])
+  const [f, setF] = useState(inicial)
+  const [resultado, setResultado] = useState(null)
   const [conv, setConv] = useState(null)
-  const [gota, setGota] = useState({ monto_prestado: 100000, monto_total: 120000, dias: 7 })
-  const [gotaRes, setGotaRes] = useState(null)
-  const [msg, setMsg] = useState('')
-  const [msgGota, setMsgGota] = useState('')
+  const [cargando, setCargando] = useState(true)
+  const [convirtiendo, setConvirtiendo] = useState(false)
+  const [guardando, setGuardando] = useState(false)
+  const [guardado, setGuardado] = useState(null)
+  const [error, setError] = useState('')
+  const [errorTasa, setErrorTasa] = useState('')
+  const [errorGuardado, setErrorGuardado] = useState('')
+  const comparacion = resultado?.f === f ? resultado : null
+  const formal = comparacion?.formal
+  const informal = comparacion?.informal
 
   useEffect(() => {
-    api.tiposTasa().then(setTipos).catch(() => {})
-    api.usura().then(setUsura).catch(() => {})
+    let activa = true
+    api.tiposTasa().then(t => { if (activa) setTipos(t) }).catch(() => {})
+    calcular(inicial)
+      .then(r => { if (activa) setResultado(r) })
+      .catch(e => { if (activa) setError(e.message) })
+      .finally(() => { if (activa) setCargando(false) })
+    return () => { activa = false }
   }, [])
 
-  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const cambiar = (campo) => (e) => {
+    const valor = e.target.value
+    setF(actual => ({ ...actual, [campo]: valor }))
+    setError('')
+    setErrorGuardado('')
+    if (campo === 'tasa' || campo === 'tipo') setErrorTasa('')
+  }
 
-  const simular = async (e) => {
+  const comparar = async (e) => {
     e.preventDefault()
-    setMsg('')
+    setCargando(true)
+    setError('')
     try {
-      const r = await api.simular({
-        monto: Number(f.monto),
-        tasa_valor_pct: Number(f.tasa_valor_pct),
-        tasa_tipo: f.tasa_tipo,
-        n_cuotas: Number(f.n_cuotas),
-        frecuencia: f.frecuencia,
-      })
-      setRes(r)
-    } catch (e) { setMsg('Error: ' + e.message) }
+      setResultado(await calcular(f))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setCargando(false)
+    }
   }
 
   const convertir = async () => {
-    try { setConv(await api.convertir(f.tasa_valor_pct, f.tasa_tipo)) }
-    catch (e) { setMsg('Error: ' + e.message) }
+    setConvirtiendo(true)
+    setErrorTasa('')
+    try {
+      setConv(await api.convertir(f.tasa, f.tipo))
+    } catch (e) {
+      setErrorTasa(e.message)
+    } finally {
+      setConvirtiendo(false)
+    }
   }
 
-  const compararGota = async (e) => {
-    e.preventDefault()
-    setMsgGota('')
-    setGotaRes(null)
-    try { setGotaRes(await api.gotaComparar(gota.monto_prestado, gota.monto_total, gota.dias)) }
-    catch (e) { setMsgGota('Error: ' + e.message) }
+  const guardar = async () => {
+    setGuardando(true)
+    setErrorGuardado('')
+    try {
+      await api.simular(datosCredito(f))
+      setGuardado(f)
+    } catch (e) {
+      setErrorGuardado(e.message)
+    } finally {
+      setGuardando(false)
+    }
   }
+
+  const equivalencias = conv?.entrada.tipo === f.tipo && conv.entrada.valor_pct === Number(f.tasa) ? conv : null
 
   return (
-    <>
-      <h2>Simulador Educativo 📚 (sin plata real)</h2>
-      <div className="card" style={{ borderColor: '#4ade80' }}>
-        <b>Tope EA configurado:</b> {usura ? `${usura.ea_max_pct}% EA (${usura.em_max_pct}% EM) — ${usura.vigencia}` : 'cargando...'}
-        <br /><span style={{ opacity: .7 }}>Simulación educativa sin desembolso.</span>
-      </div>
+    <div className="simulador">
+      <header className="sim-intro">
+        <h1>Un mismo capital, dos formas de pago</h1>
+        <p>Revisa las cuotas y el total que se devuelve en cada ejemplo.</p>
+      </header>
 
-      <div className="card">
-        <h3>1. Simular crédito</h3>
-        <form onSubmit={simular}>
-          <div className="row">
-            <div><label>Monto simulado (COP)</label><input type="number" value={f.monto} onChange={set('monto')} /></div>
-            <div><label>Tasa valor (%)</label><input type="number" step="0.01" value={f.tasa_valor_pct} onChange={set('tasa_valor_pct')} /></div>
-            <div><label>Tipo tasa (todas)</label>
-              <select value={f.tasa_tipo} onChange={set('tasa_tipo')}>
-                {tipos.map(t => <option key={t.codigo} value={t.codigo}>{t.codigo} — {t.nombre}</option>)}
-              </select>
+      <form onSubmit={comparar}>
+        <section className="card sim-panel sim-formal" aria-labelledby="formal-titulo">
+          <div className="sim-panel-cabecera">
+            <div>
+              <h2 id="formal-titulo">Simulación de crédito formal</h2>
+              <p>Simula una cuota fija. En cada pago, el interés se calcula sobre el saldo pendiente.</p>
             </div>
+            {formal && <div className="sim-tope">
+              <span>Referencia EA</span><strong>{porcentaje(formal.usura_ea)}</strong>
+              <small>{formal.es_usura ? 'La tasa simulada supera la referencia' : 'La tasa simulada está dentro de la referencia'}</small>
+            </div>}
           </div>
-          <div className="row">
-            <div><label>N° cuotas</label><input type="number" value={f.n_cuotas} onChange={set('n_cuotas')} /></div>
-            <div><label htmlFor="simulacion-frecuencia">Frecuencia</label>
-              <select id="simulacion-frecuencia" value={f.frecuencia} onChange={set('frecuencia')}>
-                <option value="MENSUAL">Mensual</option><option value="QUINCENAL">Quincenal</option>
-                <option value="SEMANAL">Semanal</option><option value="DIARIA">Diaria (pedagógica)</option>
+
+          <div className="sim-form-campos">
+            <label>Capital para ambos (COP)
+              <input type="number" min="10000" max="100000000" step="1" required value={f.monto} onChange={cambiar('monto')} />
+            </label>
+            <label>Tasa (%)
+              <input type="number" min="0" max="1000" step="any" required value={f.tasa} onChange={cambiar('tasa')} />
+            </label>
+            <label>Tipo de tasa
+              <select value={f.tipo} onChange={cambiar('tipo')}>
+                {tipos.map(t => <option key={t.codigo} value={t.codigo}>{t.codigo} · {t.nombre}</option>)}
               </select>
+            </label>
+            <label>Número de cuotas
+              <input type="number" min="1" max="60" step="1" required value={f.cuotas} onChange={cambiar('cuotas')} />
+            </label>
+            <label>Frecuencia
+              <select value={f.frecuencia} onChange={cambiar('frecuencia')}>
+                {Object.entries(frecuencias).map(([valor, nombre]) => <option key={valor} value={valor}>{nombre}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <div className="sim-acciones">
+            <button disabled={cargando}>{cargando ? 'Calculando…' : 'Calcular cuotas'}</button>
+            <button type="button" className="sec" disabled={convirtiendo} onClick={convertir}>
+              {convirtiendo ? 'Convirtiendo…' : 'Ver equivalencias de tasa'}
+            </button>
+            {user && formal && (
+              <button type="button" className="sec" disabled={guardando || guardado === f} onClick={guardar}>
+                {guardado === f ? 'Crédito formal guardado' : guardando ? 'Guardando…' : 'Guardar crédito formal'}
+              </button>
+            )}
+          </div>
+          {error && <p className="sim-error" role="alert">{error}</p>}
+          {errorTasa && <p className="sim-error" role="alert">{errorTasa}</p>}
+          {errorGuardado && <p className="sim-error" role="alert">{errorGuardado}</p>}
+          {!cargando && !error && !comparacion && <p className="sim-nota" role="status">Pulsa un botón para calcular con los nuevos datos.</p>}
+
+          {formal && (
+            <>
+              <Indicadores datos={[
+                [`Cuota ${frecuencias[formal.frecuencia].toLowerCase()}`, cop(formal.cuota_valor)],
+                ['Intereses', cop(formal.total_intereses)],
+                ['Total a devolver', cop(formal.total_pagar)],
+                ['Tasa efectiva anual', porcentaje(formal.ea_equiv_pct)],
+              ]} />
+              <details className="sim-detalle">
+                <summary>Ver tabla de amortización</summary>
+                <p className="sim-nota">Tasa por cuota {porcentaje(formal.tasa_periodica_pct)}</p>
+                <div className="sim-desplazable">
+                  <table>
+                    <thead><tr><th scope="col">N.º</th><th scope="col">Cuota</th><th scope="col">Interés</th><th scope="col">Capital</th><th scope="col">Saldo</th></tr></thead>
+                    <tbody>{formal.tabla.map(r => <tr key={r.numero}><th scope="row">{r.numero}</th><td>{cop(r.cuota)}</td><td>{cop(r.interes)}</td><td>{cop(r.abono_capital)}</td><td>{cop(r.saldo)}</td></tr>)}</tbody>
+                  </table>
+                </div>
+              </details>
+            </>
+          )}
+
+          {equivalencias && (
+            <div className="sim-detalle">
+              <h3>Equivalencias de {porcentaje(equivalencias.entrada.valor_pct)} {equivalencias.entrada.tipo}</h3>
+              <table>
+                <thead><tr><th scope="col">Tipo de tasa</th><th scope="col">Equivalencia</th></tr></thead>
+                <tbody>{Object.entries(equivalencias.todas).map(([tipo, valor]) => <tr key={tipo}><th scope="row">{tipo}</th><td>{porcentaje(valor)}</td></tr>)}</tbody>
+              </table>
             </div>
+          )}
+        </section>
+
+        <section className="card sim-panel sim-informal" aria-labelledby="informal-titulo">
+          <h2 id="informal-titulo">Cobros diarios en Colombia</h2>
+          <p>Ejemplo de préstamo gota a gota: define cuánto recibes, cuánto pagas cada día y por cuántos días. Por ejemplo, $10.000 de capital y $1.000 diarios.</p>
+          <div className="sim-form-campos sim-form-diario">
+            <label>Cuota diaria (COP)
+              <input type="number" min="1" max={Math.floor(Number(f.monto) * 11 / Math.max(1, Number(f.dias) || 1))} step="1" required value={f.cuotaDiaria} onChange={cambiar('cuotaDiaria')} />
+            </label>
+            <label>Días de cobro
+              <input type="number" min="1" max="365" step="1" required value={f.dias} onChange={cambiar('dias')} />
+            </label>
+            <button className="sec" disabled={cargando}>Actualizar ejemplos</button>
           </div>
-          <button>Simular</button>{' '}
-          <button type="button" className="sec" onClick={convertir}>Ver todas las equivalencias</button>
-        </form>
-        {msg && <p>{msg}</p>}
-      </div>
+          {informal && (
+            <>
+              <Indicadores datos={[
+                ['Capital recibido', cop(formal.monto)],
+                ['Recargo acordado', cop(comparacion.total - formal.monto)],
+                ['Cuota diaria', cop(informal.cuota_diaria)],
+                ['Total a devolver', cop(comparacion.total)],
+              ]} />
+              <p className="sim-flujo">
+                <strong>{comparacion.dias === 1 ? 'Un cobro al día siguiente' : `${comparacion.dias} cobros, uno cada día`}</strong>
+                {informal.cuota_diaria !== informal.ultima_cuota && <> · Última cuota ajustada a {cop(informal.ultima_cuota)}</>}
+              </p>
+              <p className="sim-nota">Tasa equivalente con los cobros diarios <strong>{porcentaje(informal.gota.ea_pct)} EA</strong>{' '}
+                · {informal.es_usura ? 'Supera' : 'Está dentro de'} la referencia de {porcentaje(informal.usura_ea)} EA.
+              </p>
+            </>
+          )}
+          <a className="sim-fuente" href="https://www.bancadelasoportunidades.gov.co/sites/default/files/2017-01/diagnostico_microseguros.pdf" target="_blank" rel="noreferrer">Fuente sobre el pago diario en Colombia</a>
+        </section>
+      </form>
 
-      {conv && (
-        <div className="card">
-          <h3>Todas las equivalencias de {conv.entrada.valor_pct}% {conv.entrada.tipo}</h3>
-          <p>EA: <b>{conv.ea_equiv_pct}%</b> | EM: <b>{conv.em_equiv_pct}%</b> | {conv.es_usura ? <span className="badge b-mora">EN USURA</span> : <span className="badge b-ok">DENTRO TOPE</span>}</p>
-          <table><thead><tr><th>Tipo</th><th>Valor %</th></tr></thead>
-            <tbody>{Object.entries(conv.todas).map(([k, v]) => <tr key={k}><td>{k}</td><td>{v}</td></tr>)}</tbody></table>
-        </div>
-      )}
-
-      {res && (
-        <div className="card">
-          <h3>Resultado {res.es_usura ? <span className="badge b-mora">SUPERA EL TOPE</span> : <span className="badge b-ok">DENTRO DEL TOPE</span>}</h3>
-          <p>EM <b>{res.em_equiv_pct}%</b> | EA <b>{res.ea_equiv_pct}%</b> | Tasa por cuota <b>{res.tasa_periodica_pct}%</b></p>
-          <p>Cuota {res.frecuencia.toLowerCase()} <b>{cop(res.cuota_valor)}</b> | Total <b>{cop(res.total_pagar)}</b> (intereses {cop(res.total_intereses)})</p>
-          <p style={{ opacity: .8 }}>{res.advertencia}</p>
-          <table><thead><tr><th>#</th><th>Cuota</th><th>Interés</th><th>Capital</th><th>Saldo</th></tr></thead>
-            <tbody>{res.tabla.map(r => <tr key={r.numero}><td>{r.numero}</td><td>{cop(r.cuota)}</td><td>{cop(r.interes)}</td><td>{cop(r.abono_capital)}</td><td>{cop(r.saldo)}</td></tr>)}</tbody></table>
-        </div>
-      )}
-
-      <div className="card">
-        <h3>2. Comparar un pagodiario con el tope</h3>
-        <form onSubmit={compararGota}>
-          <div className="row">
-            <div><label htmlFor="gota-capital">Monto prestado (COP)</label>
-              <input id="gota-capital" type="number" value={gota.monto_prestado} onChange={e => setGota({ ...gota, monto_prestado: +e.target.value })} /></div>
-            <div><label htmlFor="gota-total">Monto total a pagar (COP)</label>
-              <input id="gota-total" type="number" value={gota.monto_total} onChange={e => setGota({ ...gota, monto_total: +e.target.value })} /></div>
-            <div><label htmlFor="gota-dias">Plazo en días</label>
-              <input id="gota-dias" type="number" value={gota.dias} onChange={e => setGota({ ...gota, dias: +e.target.value })} /></div>
-          </div>
-          <button className="sec">Comparar</button>
-        </form>
-        {msgGota && <p role="alert">{msgGota}</p>}
-        {gotaRes && (
-          <p>
-            <b>{gotaRes.mensaje}</b><br />
-            Tope {gotaRes.usura_ea}% EA · Relación con el tope {gotaRes.veces_usura}×<br />
-            ED {gotaRes.gota.ed_pct}%{gotaRes.gota.em_pct !== null && ` | EM ${gotaRes.gota.em_pct}%`}<br />
-            <span style={{ opacity: .7 }}>{gotaRes.nota_legal}</span>
-          </p>
-        )}
-      </div>
-    </>
+      {comparacion && <Comparacion resultado={comparacion} />}
+    </div>
   )
 }

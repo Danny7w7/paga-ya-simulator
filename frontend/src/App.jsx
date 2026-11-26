@@ -50,7 +50,7 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login setUser={setUser} />} />
           <Route path="/register" element={<Register setUser={setUser} />} />
-          <Route path="/simulador" element={<Simulador />} />
+          <Route path="/simulador" element={<Simulador user={user} />} />
           <Route path="/admin" element={user?.rol === 'admin' ? <AdminDashboard /> : <Navigate to={home} />} />
           <Route path="/prestador" element={(user?.rol === 'prestador' || user?.rol === 'admin') ? <PrestadorDashboard user={user} /> : <Navigate to={home} />} />
           <Route path="/cliente" element={(user?.rol === 'cliente' || user?.rol === 'admin') ? <ClienteDashboard /> : <Navigate to={home} />} />

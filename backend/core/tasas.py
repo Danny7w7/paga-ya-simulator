@@ -8,7 +8,7 @@ Efectiva Diaria/Semanal (para comparar el gota).
 
 Sin dependencias externas. Puro + testeable.
 """
-from math import expm1, isclose, isfinite, log1p
+from math import exp, expm1, isclose, isfinite, log1p
 
 # m = periodos por año para cada nominal
 M_POR_NOMINAL = {
@@ -237,3 +237,45 @@ def tasa_gota_implicita(
         'em_pct': convertir_desde_ea(ea_pct, 'EM') if ea_pct < 1e9 else None,
         'ea_pct': ea_pct if decimales_ea is None else round(ea_pct, decimales_ea),
     }
+
+
+def tasa_gota_cuotas_diarias(monto_prestado: int, monto_total: int, dias: int) -> tuple[dict, int, int]:
+    """TIR diaria de pagos consecutivos, con ajuste en la última cuota."""
+    if not 1 <= dias <= 365:
+        raise ValueError('El plazo diario debe estar entre 1 y 365 días')
+    if not 10_000 <= monto_prestado <= 100_000_000:
+        raise ValueError('El capital debe estar entre $10.000 y $100.000.000')
+    if not monto_prestado <= monto_total <= monto_prestado * 11:
+        raise ValueError('El total debe cubrir el capital y el recargo puede ser de hasta 1.000 %')
+
+    cuota, ajuste = divmod(monto_total, dias)
+    ultima_cuota = cuota + ajuste
+    recargo = (monto_total - monto_prestado) / monto_prestado
+    log_diario = 0.0
+    if recargo > 0:
+        # Un pago único el primer día da la cota superior. El valor
+        # presente de los pagos diarios decrece al aumentar la tasa.
+        inferior, superior = 0.0, log1p(recargo)
+        for _ in range(64):
+            log_diario = (inferior + superior) / 2
+            valor_presente = (
+                cuota * (-expm1(-(dias - 1) * log_diario)) / expm1(log_diario)
+                + ultima_cuota * exp(-dias * log_diario)
+            )
+            if valor_presente > monto_prestado:
+                inferior = log_diario
+            else:
+                superior = log_diario
+
+    try:
+        ea_pct = _tanto_a_pct(expm1(PERIODOS_POR_ANIO['DIARIA'] * log_diario))
+    except OverflowError as error:
+        raise ValueError('La tasa efectiva anual excede el rango del simulador') from error
+    if not isfinite(ea_pct):
+        raise ValueError('La tasa efectiva anual excede el rango del simulador')
+    return {
+        'i_plazo_pct': round(_tanto_a_pct(recargo), 2),
+        'ed_pct': round(_tanto_a_pct(expm1(log_diario)), 4),
+        'em_pct': convertir_desde_ea(ea_pct, 'EM') if ea_pct < 1e9 else None,
+        'ea_pct': ea_pct,
+    }, cuota, ultima_cuota

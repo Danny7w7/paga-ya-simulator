@@ -1,0 +1,64 @@
+.simulador {
+  --sim-texto-suave: #aebdd0;
+  --sim-verde: #7de3ae;
+  --sim-ambar: #ffcd85;
+}
+
+.sim-intro { margin: 10px 0 24px; }
+.sim-intro h1 { font-size: clamp(1.75rem, 4vw, 2.7rem); margin: 0 0 9px; }
+.sim-intro p, .sim-panel p { line-height: 1.5; }
+.sim-intro p { margin: 0; color: var(--sim-texto-suave); }
+
+.sim-panel { padding: clamp(16px, 3vw, 27px); }
+.sim-panel h2 { margin: 0 0 7px; font-size: clamp(1.25rem, 2.7vw, 1.6rem); }
+.sim-panel h3 { margin: 0 0 10px; }
+.sim-panel h2 + p { margin: 0; color: var(--sim-texto-suave); }
+.sim-formal { border-top: 3px solid #56c993; }
+.sim-informal { border-top: 3px solid #e7a44d; }
+.sim-comparacion { border-top: 3px solid #7dbbfa; }
+.sim-panel-cabecera { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.sim-tope { display: grid; gap: 3px; padding: 9px 12px; border-radius: 8px; background: #142b29; }
+.sim-tope span, .sim-tope small { font-size: .82rem; }
+.sim-tope strong { color: var(--sim-verde); }
+
+.sim-form-campos { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: 19px; }
+.sim-form-campos label { min-width: 0; font-size: .875rem; font-weight: 600; }
+.sim-form-campos input, .sim-form-campos select { display: block; min-width: 0; margin: 6px 0 0; }
+.sim-form-diario { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content; align-items: end; }
+.sim-form-diario button { min-height: 40px; }
+.sim-acciones { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+.simulador button:disabled { opacity: .65; cursor: default; }
+.simulador :is(button, input, select, summary, a):focus-visible { outline: 2px solid #8bc7ff; outline-offset: 3px; }
+.sim-error { color: #ffc4c4; }
+.sim-panel p.sim-nota, .sim-fuente { margin: 10px 0 0; color: var(--sim-texto-suave); font-size: .875rem; }
+.sim-fuente { display: inline-block; }
+
+.sim-indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 19px 0 0; }
+.sim-indicadores > div { background: #101a2c; border-radius: 9px; padding: 12px; }
+.sim-indicadores dt { color: var(--sim-texto-suave); font-size: .83rem; }
+.sim-indicadores dd { margin: 5px 0 0; font-size: clamp(1rem, 2.1vw, 1.4rem); font-weight: 700; overflow-wrap: anywhere; }
+.sim-formal .sim-indicadores > div:nth-child(3) dd { color: var(--sim-verde); }
+.sim-informal .sim-indicadores > div:nth-child(4) dd, .sim-flujo { color: var(--sim-ambar); }
+.sim-panel p.sim-flujo { margin: 13px 0 0; }
+.sim-detalle { margin-top: 15px; }
+.sim-detalle summary { width: fit-content; cursor: pointer; color: #b4dafd; }
+.sim-desplazable { max-width: 100%; overflow-x: auto; }
+.sim-desplazable table { min-width: 390px; }
+
+.sim-panel p.sim-diferencia { margin: 0 0 14px; color: #d8e8fc; }
+.sim-diferencia strong { color: #a9d3ff; }
+.sim-tabla-comparativa { table-layout: fixed; }
+.sim-tabla-comparativa :is(th, td) { padding: 10px; overflow-wrap: anywhere; }
+.sim-tabla-comparativa tbody th { background: #182436; font-weight: 600; }
+.sim-tabla-comparativa tbody tr:last-child td { background: #223957; font-weight: 700; }
+
+@media (max-width: 800px) {
+  .sim-form-campos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 560px) {
+  .sim-intro { margin: 0 0 18px; }
+  .sim-form-campos, .sim-indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sim-form-diario button { grid-column: 1 / -1; justify-self: start; }
+  .sim-tabla-comparativa :is(th, td) { font-size: .78rem; padding: 7px; }
+}

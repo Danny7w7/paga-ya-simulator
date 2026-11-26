@@ -34,5 +34,6 @@ urlpatterns = [
     path('tasas/usura/actualizar/', views.api_usura_actualizar),
     path('tasas/gota-comparar/', views.api_gota_comparar),
     path('simular/', views.api_simular),
+    path('simular/previsualizar/', views.api_previsualizar_simulacion),
     path('mis-simulaciones/', views.api_mis_simulaciones),
 ]

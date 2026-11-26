@@ -21,3 +21,7 @@ th { background: #020617; }
 .b-ok { background: #16a34a; color: #fff; }
 .b-pend { background: #ca8a04; color: #fff; }
 .linkbox { background: #020617; padding: 12px; border-radius: 8px; word-break: break-all; border: 1px dashed #4ade80; }
+
+@media (max-width: 640px) {
+  .nav { flex-wrap: wrap; }
+}

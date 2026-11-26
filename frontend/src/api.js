@@ -51,8 +51,10 @@ export const api = {
     req('/tasas/usura/actualizar/', { method: 'POST', body: JSON.stringify({ vigencia, ea_max_pct }) }),
   convertir: (valor, tipo) =>
     req(`/tasas/convertir/?valor=${valor}&tipo=${tipo}`),
-  gotaComparar: (monto_prestado, monto_total, dias) =>
-    req(`/tasas/gota-comparar/?monto_prestado=${monto_prestado}&monto_total=${monto_total}&dias=${dias}`),
+  gotaComparar: (monto_prestado, monto_total, dias, modalidad = '') =>
+    req('/tasas/gota-comparar/?' + new URLSearchParams({ monto_prestado, monto_total, dias, modalidad })),
+  previsualizar: (payload) =>
+    req('/simular/previsualizar/', { method: 'POST', body: JSON.stringify(payload) }),
   simular: (payload) =>
     req('/simular/', { method: 'POST', body: JSON.stringify(payload) }),
   misSimulaciones: () => req('/mis-simulaciones/'),

@@ -526,7 +526,14 @@ def api_gota_comparar(request):
         prestado = int(request.GET.get('monto_prestado', 100000))
         total = int(request.GET.get('monto_total', 120000))
         dias = int(request.GET.get('dias', 7))
-        g = T.tasa_gota_implicita(prestado, total, dias, decimales_ea=None)
+        cuotas = {}
+        if request.GET.get('modalidad', '').upper() == 'DIARIA':
+            g, cuota, ultima_cuota = T.tasa_gota_cuotas_diarias(prestado, total, dias)
+            cuotas = {'cuota_diaria': cuota, 'ultima_cuota': ultima_cuota}
+            nota = 'La tasa se calcula con los pagos de cada día y se anualiza sobre 365 días.'
+        else:
+            g = T.tasa_gota_implicita(prestado, total, dias, decimales_ea=None)
+            nota = 'Cálculo educativo que supone el pago del monto total al final del plazo.'
         ea_gota = g['ea_pct']
         usura_ea = _usura_vigente_ea()
         comparacion = T.comparar_con_tope(ea_gota, usura_ea)
@@ -544,7 +551,8 @@ def api_gota_comparar(request):
             'veces_usura': veces,
             'es_usura': comparacion > 0,
             'mensaje': f"Tasa equivalente {ea_visible}% EA. {resultado}",
-            'nota_legal': 'Cálculo educativo que supone el pago del monto total al final del plazo.',
+            'nota_legal': nota,
+            **cuotas,
         })
     except ValueError as e:
         return fail(str(e))
@@ -554,13 +562,29 @@ def api_gota_comparar(request):
 @login_required_json
 @require_http_methods(['POST'])
 def api_simular(request):
+    return _simular(request, guardar=True)
+
+
+@csrf_exempt
+@require_http_methods(['POST'])
+def api_previsualizar_simulacion(request):
+    return _simular(request, guardar=False)
+
+
+def _simular(request, *, guardar):
     d = body(request)
+    if not isinstance(d, dict):
+        return fail('Datos de simulación inválidos')
+    tasa_tipo = d.get('tasa_tipo') or 'EM'
+    frecuencia = d.get('frecuencia') or 'MENSUAL'
+    if not isinstance(tasa_tipo, str) or not isinstance(frecuencia, str):
+        return fail('Datos de simulación inválidos')
     try:
         monto = int(d.get('monto', 0))
         tasa_valor = float(d.get('tasa_valor_pct', 0))
-        tasa_tipo = (d.get('tasa_tipo', 'EM') or 'EM').upper()
+        tasa_tipo = tasa_tipo.upper()
         n = int(d.get('n_cuotas', 0))
-        frec = (d.get('frecuencia', 'MENSUAL') or 'MENSUAL').upper()
+        frec = frecuencia.upper()
         if monto < 10000 or monto > 100_000_000:
             return fail('monto entre $10.000 y $100.000.000 (simulado)')
         if n < 1 or n > 60:
@@ -574,15 +598,19 @@ def api_simular(request):
         es_usura = T.comparar_con_tope(ea, usura_ea) > 0
         tasa_periodica_pct = T.ea_a_periodica_vencida(ea / 100, periodos) * 100
         tabla = T.generar_tabla_amortizacion(monto, tasa_periodica_pct, n)
-        s = Simulacion.objects.create(
-            usuario=request.user, monto=monto,
+        campos = dict(
+            monto=monto,
             tasa_valor_pct=tasa_valor, tasa_tipo=tasa_tipo, n_cuotas=n,
             frecuencia=frec, em_equiv_pct=em, ea_equiv_pct=round(ea, 4),
             cuota_valor=tabla['cuota_fija'], total_pagar=tabla['total_pagar'],
             total_intereses=tabla['total_intereses'], es_usura=es_usura,
             tabla_json=tabla['filas'],
         )
-        out = simulacion_dict(s)
+        if guardar:
+            out = simulacion_dict(Simulacion.objects.create(usuario=request.user, **campos))
+        else:
+            out = simulacion_dict(Simulacion(**campos))
+            del out['id'], out['created_at']
         out['tasa_periodica_pct'] = round(tasa_periodica_pct, 4)
         out['usura_ea'] = usura_ea
         out['advertencia'] = ('La tasa supera el tope configurado.' if es_usura
@@ -590,6 +618,8 @@ def api_simular(request):
         return ok(out)
     except ValueError as e:
         return fail(str(e))
+    except (TypeError, OverflowError):
+        return fail('Datos de simulación inválidos')
 
 
 @login_required_json

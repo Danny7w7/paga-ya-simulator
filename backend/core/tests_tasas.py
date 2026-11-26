@@ -40,6 +40,17 @@ class TasasTest(SimpleTestCase):
         g = T.tasa_gota_implicita(100000, 120000, 7)
         self.assertGreater(g['ea_pct'], 39.65)
 
+    def test_gota_diario_descuenta_cada_pago_y_ajusta_ultima_cuota(self):
+        monto, total, dias = 100_000, 120_013, 30
+        tasas, cuota, ultima_cuota = T.tasa_gota_cuotas_diarias(monto, total, dias)
+        self.assertEqual((cuota, ultima_cuota), (4_000, 4_013))
+        self.assertEqual((dias - 1) * cuota + ultima_cuota, total)
+        tasa_diaria = (1 + tasas['ea_pct'] / 100) ** (1 / 365) - 1
+        pagos = [cuota] * (dias - 1) + [ultima_cuota]
+        valor_presente = sum(pago / (1 + tasa_diaria) ** dia for dia, pago in enumerate(pagos, 1))
+        self.assertAlmostEqual(valor_presente, monto, places=6)
+        self.assertGreater(tasas['ea_pct'], T.tasa_gota_implicita(monto, total, dias)['ea_pct'])
+
 
 class SimulacionTasasTest(SimpleTestCase):
     def setUp(self):
@@ -65,6 +76,39 @@ class SimulacionTasasTest(SimpleTestCase):
                 resultado = json.loads(response.content)['data']
                 self.assertEqual(resultado['es_usura'], es_usura)
                 self.assertIn(estado, resultado['mensaje'])
+
+    @patch('core.views._usura_vigente_ea', return_value=39.65)
+    def test_comparador_diario_determina_cuotas_y_tope(self, _tope):
+        casos = [(100_000, 30, False), (120_000, 30, True)]
+        for total, dias, supera in casos:
+            with self.subTest(total=total):
+                response = self.client.get('/api/tasas/gota-comparar/', {
+                    'modalidad': 'DIARIA', 'monto_prestado': 100_000, 'monto_total': total, 'dias': dias,
+                })
+                self.assertEqual(response.status_code, 200)
+                resultado = response.json()['data']
+                self.assertEqual(resultado['es_usura'], supera)
+                self.assertEqual(resultado['cuota_diaria'] * (dias - 1) + resultado['ultima_cuota'], total)
+                if total == 100_000:
+                    self.assertEqual(resultado['gota']['ea_pct'], 0)
+
+        response = self.client.get('/api/tasas/gota-comparar/', {'modalidad': 'DIARIA', 'dias': 366})
+        self.assertEqual(response.status_code, 400)
+
+    @patch('core.views._usura_vigente_ea', return_value=39.65)
+    def test_previsualizar_es_publico_y_calcula_sin_guardar(self, _tope):
+        response = self.client.post('/api/simular/previsualizar/', {
+            'monto': 100_000, 'tasa_valor_pct': 2, 'tasa_tipo': 'EM', 'n_cuotas': 1,
+        }, content_type='application/json')
+        self.assertEqual(response.status_code, 200)
+        resultado = response.json()['data']
+        self.assertNotIn('id', resultado)
+        self.assertNotIn('created_at', resultado)
+        self.assertEqual(resultado['total_pagar'], 102_000)
+        self.assertEqual(resultado['total_intereses'], 2_000)
+        self.assertEqual(resultado['frecuencia'], 'MENSUAL')
+        self.assertEqual(resultado['tasa_periodica_pct'], 2)
+        self.assertEqual(resultado['tabla'][-1]['saldo'], 0)
 
     @patch('core.views._usura_vigente_ea', return_value=39.65)
     def test_simular_calcula_cuota_y_amortizacion_por_frecuencia(self, _tope):
